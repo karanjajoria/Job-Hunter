@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block body %}
+<h1>Preferences</h1>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div class="box"><h2>Resume</h2><div class="pad"><p>{% if resume %}Current file: <b>{{ resume.name }}</b>{% else %}No resume uploaded yet.{% endif %}</p>
+<input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF, DOCX or TXT, up to 5 MB. The original is never changed; tailored copies are saved per job.</small></div></div>
+<div class="box"><h2>What to look for</h2><div class="pad">
+<label>Job titles / keywords<small>One per line or comma-separated, e.g. Data Engineer, Python Developer.</small></label><textarea name="roles">{{ p.roles|join('\n') }}</textarea>
+<label>Exclude words<small>Skip jobs whose title or description contains these, e.g. intern, unpaid.</small></label><textarea name="exclude">{{ p.exclude|join('\n') }}</textarea>
+<label>Locations<small>Cities, e.g. Delhi, Bengaluru. Remote jobs match regardless of location.</small></label><textarea name="locations">{{ p.locations|join('\n') }}</textarea>
+<label>Work mode</label><div class="chk">{% for m in ['remote','hybrid','onsite'] %}<label><input type="checkbox" name="modes" value="{{m}}" {{ 'checked' if m in p.modes }}> {{m|capitalize}}</label>{% endfor %}</div>
+<div class="row"><div><label>Minimum package (LPA)</label><input type="number" step="0.5" min="0" name="min_salary_lpa" value="{{ p.min_salary_lpa }}"></div>
+<div><label>Minimum match score (0-100)</label><input type="number" min="0" max="100" name="min_match" value="{{ p.min_match }}"></div>
+<div><label>Max new jobs per run</label><input type="number" min="1" max="50" name="max_per_run" value="{{ p.max_per_run }}"></div>
+<div><label>Search every (hours)</label><input type="number" min="1" name="interval_hours" value="{{ p.interval_hours }}"></div></div>
+<div class="chk"><label><input type="checkbox" name="auto_run" {{ 'checked' if p.auto_run }}> Search automatically</label><label><input type="checkbox" name="remotive" {{ 'checked' if p.remotive }}> Remotive</label><label><input type="checkbox" name="adzuna" {{ 'checked' if p.adzuna }}> Adzuna (needs keys in Settings)</label></div></div></div>
+<div class="box"><h2>Company career pages</h2><div class="pad"><div class="row">
+<div><label>Greenhouse boards<small>Slug from boards.greenhouse.io/<b>slug</b></small></label><textarea name="greenhouse">{{ p.greenhouse|join('\n') }}</textarea></div>
+<div><label>Lever boards<small>Slug from jobs.lever.co/<b>slug</b></small></label><textarea name="lever">{{ p.lever|join('\n') }}</textarea></div></div></div></div>
+<div class="box"><h2>Your details for application forms</h2><div class="pad"><div class="row">
+{% for k,l in [('full_name','Full name'),('email','Email'),('phone','Phone'),('city','Current city'),('linkedin','LinkedIn URL'),('github','GitHub URL'),('website','Website'),('years_exp','Years of experience'),('current_ctc','Current CTC'),('expected_ctc','Expected CTC'),('notice_period','Notice period')] %}
+<div><label>{{l}}</label><input type="text" name="p_{{k}}" value="{{ p.profile[k] }}"></div>{% endfor %}</div></div></div>
+<button class="btn pri">Save preferences</button></form>{% endblock %}

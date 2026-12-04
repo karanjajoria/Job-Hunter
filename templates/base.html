@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JobPilot</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
+{% if g.user %}
+<div class="hdr"><a class="brand" href="/">JobPilot</a><span class="muted">/ {{ g.user.email }}</span><span class="sp"></span>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button>Sign out</button></form></div>
+<nav class="tabs">{% for p,l in [('/','Overview'),('/applications','Applications'),('/preferences','Preferences'),('/settings','Settings'),('/manual','User manual')] %}<a href="{{p}}" class="{{ 'on' if request.path==p }}">{{l}}</a>{% endfor %}</nav>
+{% endif %}
+<main>{% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{c}}">{{m}}</div>{% endfor %}{% block body %}{% endblock %}</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script></body></html>

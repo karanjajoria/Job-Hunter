@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: jobpilot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
+      - key: REGISTRATION
+        value: invite
+      - key: INVITE_CODE
+        generateValue: true
+      - key: STORAGE
+        value: local            # change to gdrive to survive Render restarts (see INSTALL.md)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false

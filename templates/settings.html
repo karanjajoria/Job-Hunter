@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block body %}
+<h1>Settings</h1>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div class="box"><h2>LLM for resume tailoring</h2><div class="pad"><div class="row">
+<div><label>Provider</label><select name="provider"><option value="anthropic" {{ 'selected' if p.llm.provider=='anthropic' }}>Anthropic (Claude)</option><option value="openai" {{ 'selected' if p.llm.provider=='openai' }}>OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama)</option></select></div>
+<div><label>Model</label><input type="text" name="model" value="{{ p.llm.model }}"></div>
+<div><label>Base URL<small>OpenAI-compatible only. Leave empty for OpenAI.</small></label><input type="text" name="base_url" value="{{ p.llm.base_url }}"></div>
+<div><label>API key {% if have.llm_key %}<small>Saved. Enter a new one to replace it.</small>{% endif %}</label><input type="password" name="llm_key" autocomplete="off"></div></div></div></div>
+<div class="box"><h2>Job source keys (Adzuna)</h2><div class="pad"><div class="row">
+<div><label>App ID {% if have.adzuna_id %}<small>Saved.</small>{% endif %}</label><input type="password" name="adzuna_id" autocomplete="off"></div>
+<div><label>App key {% if have.adzuna_key %}<small>Saved.</small>{% endif %}</label><input type="password" name="adzuna_key" autocomplete="off"></div></div></div></div>
+<div class="box"><h2>Notifications</h2><div class="pad"><div class="row">
+<div><label>Telegram bot token {% if have.telegram_token %}<small>Saved.</small>{% endif %}</label><input type="password" name="telegram_token" autocomplete="off"></div>
+<div><label>Telegram chat ID</label><input type="text" name="telegram_chat" value="{{ p.notify.telegram_chat }}"></div>
+<div><label>Send email to</label><input type="text" name="email_to" value="{{ p.notify.email_to }}"></div>
+<div><label>SMTP host</label><input type="text" name="smtp_host" value="{{ p.notify.smtp_host }}"></div>
+<div><label>SMTP port</label><input type="number" name="smtp_port" value="{{ p.notify.smtp_port }}"></div>
+<div><label>SMTP user</label><input type="text" name="smtp_user" value="{{ p.notify.smtp_user }}"></div>
+<div><label>SMTP password {% if have.smtp_pass %}<small>Saved.</small>{% endif %}</label><input type="password" name="smtp_pass" autocomplete="off"></div></div></div></div>
+<div class="box"><h2>Local worker token</h2><div class="pad"><p>Used by <code>worker/local_worker.py</code> on your computer to apply to jobs and refresh your Naukri profile.</p>
+<p class="mono tok">{{ token }}</p><label><input type="checkbox" name="rotate" style="width:auto"> Generate a new token when I save</label></div></div>
+<p class="muted">Data storage: <b>{{ storage }}</b> (set by the STORAGE environment variable).</p>
+<button class="btn pri">Save settings</button> <button class="btn" name="test" value="1">Save and send test notification</button></form>{% endblock %}

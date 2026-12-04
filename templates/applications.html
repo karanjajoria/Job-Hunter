@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<h1>Applications</h1>
+<form method="get" class="row" style="margin-bottom:12px"><div><input type="text" name="q" value="{{q}}" placeholder="Search title or company"></div>
+<div><select name="status"><option value="">All statuses</option>{% for s in statuses %}<option {{ 'selected' if s==st }}>{{s}}</option>{% endfor %}</select></div>
+<div><button class="btn">Filter</button> <a class="btn" href="/applications/export.csv">Download CSV</a></div></form>
+<div class="box tw"><table><tr><th>Date</th><th>Role</th><th>Company</th><th>Source</th><th>Match</th><th>Resume</th><th>Status</th></tr>
+{% for a in rows %}<tr><td class="mono">{{a.date}}</td><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a><small>{{a.location}} &middot; {{a.mode}}{% if a.salary %} &middot; {{a.salary}}{% endif %}{% if a.notes %} &middot; {{a.notes}}{% endif %}</small></td>
+<td>{{a.company}}</td><td>{{a.source}}</td><td>{{a.match}}%</td><td>{% if a.resume_file %}<a href="/resume/{{a.id}}">Tailored .docx</a>{% else %}<span class="muted">Base</span>{% endif %}</td>
+<td><form method="post" action="/applications/{{a.id}}/status"><input type="hidden" name="csrf" value="{{ csrf() }}"><select name="status" data-auto>{% for s in statuses %}<option {{ 'selected' if s==a.status }}>{{s}}</option>{% endfor %}</select><noscript><button>Save</button></noscript></form></td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nothing matches. Run a search from Overview or clear the filters.</td></tr>{% endfor %}</table></div>{% endblock %}
