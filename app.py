@@ -27,7 +27,7 @@ store.restore()
 def headers(r):
     r.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
                       "Referrer-Policy": "same-origin",
-                      "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'"})
+                      "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765"})
     return r
 
 def csrf():
@@ -117,7 +117,7 @@ def dashboard():
     bars = [(d[5:], per[d], int(per[d] / mx * 100)) for d in days]
     return render_template("dashboard.html", apps=apps[::-1][:8], counts=c, total=len(apps), bars=bars,
                            prefs=store.load_prefs(uid), running=uid in pipeline.RUNNING,
-                           has_resume=bool(store.base_resume(uid)))
+                           has_resume=bool(store.base_resume(uid)), token=g.user["api_token"])
 
 @app.route("/run", methods=["POST"])
 @login_required

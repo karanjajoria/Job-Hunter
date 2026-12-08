@@ -2,9 +2,11 @@
 <h1>Settings</h1>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
 <div class="box"><h2>LLM for resume tailoring</h2><div class="pad"><div class="row">
-<div><label>Provider</label><select name="provider"><option value="anthropic" {{ 'selected' if p.llm.provider=='anthropic' }}>Anthropic (Claude)</option><option value="openai" {{ 'selected' if p.llm.provider=='openai' }}>OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama)</option></select></div>
-<div><label>Model</label><input type="text" name="model" value="{{ p.llm.model }}"></div>
-<div><label>Base URL<small>OpenAI-compatible only. Leave empty for OpenAI.</small></label><input type="text" name="base_url" value="{{ p.llm.base_url }}"></div>
+<div><label>Provider<small>Free options first.</small></label><select name="provider" id="provider">
+{% for v,l,u,m in [('gemini','Google Gemini (free tier)','https://generativelanguage.googleapis.com/v1beta/openai','gemini-2.5-flash-lite'),('groq','Groq (free tier)','https://api.groq.com/openai/v1','llama-3.3-70b-versatile'),('openrouter','OpenRouter (free models)','https://openrouter.ai/api/v1','openrouter/free'),('ollama','Ollama (free, runs on your PC only)','http://localhost:11434/v1','llama3.2'),('anthropic','Anthropic Claude (paid)','','claude-sonnet-5-5'),('openai','OpenAI (paid)','https://api.openai.com/v1','gpt-4o-mini'),('custom','Custom OpenAI-compatible','','')] %}
+<option value="{{v}}" data-url="{{u}}" data-model="{{m}}" {{ 'selected' if p.llm.provider==v }}>{{l}}</option>{% endfor %}</select></div>
+<div><label>Model<small>Model names change. If you get an error, check the provider's model list.</small></label><input type="text" name="model" id="model" value="{{ p.llm.model }}"></div>
+<div><label>Base URL<small>Filled in automatically. Change only for Custom.</small></label><input type="text" name="base_url" id="base_url" value="{{ p.llm.base_url }}"></div>
 <div><label>API key {% if have.llm_key %}<small>Saved. Enter a new one to replace it.</small>{% endif %}</label><input type="password" name="llm_key" autocomplete="off"></div></div></div></div>
 <div class="box"><h2>Job source keys (Adzuna)</h2><div class="pad"><div class="row">
 <div><label>App ID {% if have.adzuna_id %}<small>Saved.</small>{% endif %}</label><input type="password" name="adzuna_id" autocomplete="off"></div>

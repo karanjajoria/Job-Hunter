@@ -8,6 +8,12 @@
 <p>Last search: <b>{{ prefs.last_run or 'never' }}</b> (UTC){% if running %} &middot; running now{% endif %}<br>
 Local worker last seen: <b>{{ prefs.last_worker_seen or 'never' }}</b><br>Naukri profile last refreshed: <b>{{ prefs.last_naukri_refresh or 'never' }}</b></p>
 <form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn pri" {{ 'disabled' if running }}>Run search now</button></form></div></div>
+<div class="box" id="agent" data-token="{{ token }}" data-port="8765"><h2>Local worker (runs on your computer)</h2><div class="pad">
+<p id="agent-status" class="muted">Checking for the agent...</p>
+<p><button class="btn" data-run="discover" disabled>Find Naukri jobs</button> <button class="btn pri" data-run="apply" disabled>Apply to Ready jobs</button> <button class="btn" data-run="refresh" disabled>Refresh Naukri profile</button></p>
+<div class="chk"><label><input type="checkbox" id="auto"> Submit without asking me (risky)</label></div>
+<pre id="agent-log" class="mono muted" style="white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
+<small>The agent must be running on your computer. See User manual, section "Local agent".</small></div></div>
 <div class="box"><h2>Latest jobs</h2><div class="tw"><table><tr><th>Role</th><th>Company</th><th>Match</th><th>Status</th></tr>
 {% for a in apps %}<tr><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a></td><td>{{a.company}}</td><td>{{a.match}}%</td><td><span class="lbl {{a.status}}">{{a.status}}</span></td></tr>
-{% else %}<tr><td colspan="4" class="muted">No jobs yet. Choose "Run search now" once your preferences are saved.</td></tr>{% endfor %}</table></div></div>{% endblock %}
+{% else %}<tr><td colspan="4" class="muted">No jobs yet. Choose "Run search now" once your preferences are saved.</td></tr>{% endfor %}</table></div></div><script src="{{ url_for('static', filename='agent.js') }}"></script>{% endblock %}

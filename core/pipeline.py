@@ -1,5 +1,5 @@
 """search -> filter -> score -> tailor resume -> queue for apply -> notify."""
-import logging, re, threading
+import logging, re, threading, time
 from datetime import datetime
 from . import jobs as J, llm, notify, resume, store
 
@@ -36,7 +36,7 @@ def keep(job, prefs):
 
 def tailor(uid, job, base_text, prefs):
     key = store.get_secret(uid, "llm_key")
-    if not key and prefs["llm"]["provider"] == "anthropic": return None, "No LLM key set"
+    if not key and not llm.is_local(prefs["llm"]): return None, "No LLM key set"
     out = llm.complete(prefs["llm"], key, SYSTEM,
                        f"JOB: {job['title']} at {job['company']}\n{job['description'][:4000]}\n\nRESUME:\n{base_text[:8000]}")
     body, _, cover = out.partition("---COVER---")
@@ -46,14 +46,14 @@ def process_jobs(uid, found, prefs=None):
     prefs = prefs or store.load_prefs(uid)
     bp = store.base_resume(uid); text = resume.extract_text(bp) if bp else ""
     kws, rtoks = [k.lower() for k in prefs["roles"] if k], _tok(text)
-    seen = store.known_urls(uid); added = []
+    seen = store.known_urls(uid); added = []; llm_ok = True
     ranked = sorted(({**j, "match": score(j, kws, rtoks)} for j in found if j["url"] and keep(j, prefs)),
                     key=lambda j: -j["match"])
     for j in ranked:
         if len(added) >= prefs["max_per_run"]: break
         if j["url"] in seen or j["match"] < prefs["min_match"]: continue
         seen.add(j["url"]); fname = ""; note = ""
-        if text:
+        if text and llm_ok:
             try:
                 body, cover = tailor(uid, j, text, prefs)
                 if body:
@@ -63,10 +63,11 @@ def process_jobs(uid, found, prefs=None):
                     fname = f"resumes/{aid}.docx"
                     resume.md_to_docx(body, store.udir(uid) / fname)
                     (store.udir(uid) / f"resumes/{aid}.cover.txt").write_text(cover or "")
-                    store.update_app(uid, aid, resume_file=fname); added.append(j); continue
+                    store.update_app(uid, aid, resume_file=fname); added.append(j); time.sleep(4); continue
                 note = cover or ""
             except Exception as e:
                 note = f"Tailoring failed: {str(e)[:120]}"; log.warning(note)
+                if "429" in str(e): llm_ok = False; note = "LLM free-tier limit reached; used base resume"
         store.add_app(uid, title=j["title"], company=j["company"], location=j["location"], mode=j["mode"],
                       salary=j["salary"], source=j["source"], url=j["url"], match=j["match"],
                       status="Ready", notes=note or "Using base resume")

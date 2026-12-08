@@ -21,7 +21,7 @@ DEFAULT_PREFS = {
     "profile": {"full_name": "", "email": "", "phone": "", "city": "", "linkedin": "",
                 "github": "", "website": "", "current_ctc": "", "expected_ctc": "",
                 "notice_period": "", "years_exp": ""},
-    "llm": {"provider": "anthropic", "model": "claude-sonnet-5-5", "base_url": ""},
+    "llm": {"provider": "gemini", "model": "gemini-2.5-flash-lite", "base_url": ""},
     "notify": {"telegram_chat": "", "email_to": "", "smtp_host": "", "smtp_port": 587, "smtp_user": ""},
 }
 
