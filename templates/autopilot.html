@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+<h1>Autopilot</h1><p class="muted">Let JobPilot search, tailor resumes and apply for you, with no clicking.</p>
+<div class="box"><h2>How it works</h2><div class="pad"><ol>
+<li>The server searches job boards and company pages on a schedule and tailors a resume for each match.</li>
+<li>Your <b>local agent</b> (a small program on an always-on computer) checks in every 5 minutes, collects jobs from Naukri/Indeed, and applies to queued jobs in a browser.</li>
+<li>You get a Telegram or email message for every application, and the agent never goes above your daily limit.</li></ol>
+<p>Local agent: <b>{{ 'online' if agent_on else 'not connected' }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b>{% if not agent_on %}. <a href="/help#local-agent">How to start it</a>{% endif %}</p></div></div>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div class="box"><h2>Settings</h2><div class="pad">
+<div class="chk"><label><input type="checkbox" name="enabled" {{ 'checked' if p.autopilot.enabled }}> <b>Turn Autopilot ON</b></label></div>
+<div class="row"><div><label>Only apply when match is at least (%)<small>Higher = fewer, better applications.</small></label><input type="number" min="0" max="100" name="min_match" value="{{ p.autopilot.min_match }}"></div>
+<div><label>Maximum applications per day</label><input type="number" min="1" max="50" name="max_per_day" value="{{ p.autopilot.max_per_day }}"></div>
+<div><label>Collect Naukri/Indeed jobs every (hours)</label><input type="number" min="1" name="discover_hours" value="{{ p.autopilot.discover_hours }}"></div>
+<div><label>Apply to queued jobs every (hours)</label><input type="number" min="1" name="apply_hours" value="{{ p.autopilot.apply_hours }}"></div></div>
+<div class="chk"><label><input type="checkbox" name="refresh_naukri" {{ 'checked' if p.autopilot.refresh_naukri }}> Refresh my Naukri profile once a day</label></div></div></div>
+<div class="box"><h2>Please read</h2><div class="pad"><p>Autopilot submits applications <b>without asking you</b>. To protect you it only submits when every required field was filled, no CAPTCHA appeared, and the site confirms the submission. Anything else is skipped and left for you. Even so, automated applying can send imperfect applications and Naukri/Indeed may restrict accounts that automate. Start with a low daily limit (5) and check the Jobs page for a few days.</p></div></div>
+<button class="btn pri">Save Autopilot settings</button></form>{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block body %}
+<h1>Job Search</h1><p class="muted">Tell JobPilot which jobs to look for and where to look.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div class="box"><h2>What to look for</h2><div class="pad">
+<label>Job titles / keywords<small>One per line or comma-separated, e.g. Data Engineer, Python Developer. Short and broad works best.</small></label><textarea name="roles">{{ p.roles|join('\n') }}</textarea>
+<label>Exclude words<small>Skip jobs containing these, e.g. intern, unpaid.</small></label><textarea name="exclude">{{ p.exclude|join('\n') }}</textarea>
+<label>Locations<small>Cities, e.g. Delhi, Bengaluru. Remote jobs match regardless of location. Leave empty for anywhere.</small></label><textarea name="locations">{{ p.locations|join('\n') }}</textarea>
+<label>Work mode</label><div class="chk">{% for m in ['remote','hybrid','onsite'] %}<label><input type="checkbox" name="modes" value="{{m}}" {{ 'checked' if m in p.modes }}> {{m|capitalize}}</label>{% endfor %}</div>
+<div class="row"><div><label>Minimum package (LPA)<small>Jobs with no listed salary are kept.</small></label><input type="number" step="0.5" min="0" name="min_salary_lpa" value="{{ p.min_salary_lpa }}"></div>
+<div><label>Minimum match score (0-100)</label><input type="number" min="0" max="100" name="min_match" value="{{ p.min_match }}"></div>
+<div><label>Max new jobs per search</label><input type="number" min="1" max="50" name="max_per_run" value="{{ p.max_per_run }}"></div>
+<div><label>Search every (hours)</label><input type="number" min="1" name="interval_hours" value="{{ p.interval_hours }}"></div></div>
+<div class="chk"><label><input type="checkbox" name="auto_run" {{ 'checked' if p.auto_run }}> Search automatically</label></div></div></div>
+<div class="box"><h2>Where to look</h2><div class="pad">
+<label>Job boards (server, no login needed)</label><div class="chk"><label><input type="checkbox" name="remotive" {{ 'checked' if p.remotive }}> Remotive</label><label><input type="checkbox" name="remoteok" {{ 'checked' if p.remoteok }}> RemoteOK</label><label><input type="checkbox" name="adzuna" {{ 'checked' if p.adzuna }}> Adzuna India (needs free keys in Settings)</label></div>
+<label>Job sites searched by your local agent (need your login)</label><div class="chk"><label><input type="checkbox" name="browser_sources" value="naukri" {{ 'checked' if 'naukri' in p.browser_sources }}> Naukri</label><label><input type="checkbox" name="browser_sources" value="indeed" {{ 'checked' if 'indeed' in p.browser_sources }}> Indeed India (applying is manual)</label></div>
+<small>Company career pages: add the company's short name from its job-board address.</small>
+<div class="row"><div><label>Greenhouse<small>boards.greenhouse.io/<b>name</b></small></label><textarea name="greenhouse">{{ p.greenhouse|join('\n') }}</textarea></div>
+<div><label>Lever<small>jobs.lever.co/<b>name</b></small></label><textarea name="lever">{{ p.lever|join('\n') }}</textarea></div>
+<div><label>Ashby<small>jobs.ashbyhq.com/<b>name</b></small></label><textarea name="ashby">{{ p.ashby|join('\n') }}</textarea></div>
+<div><label>Workable<small>apply.workable.com/<b>name</b></small></label><textarea name="workable">{{ p.workable|join('\n') }}</textarea></div></div></div></div>
+<button class="btn pri">Save job search settings</button></form>{% endblock %}

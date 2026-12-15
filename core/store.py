@@ -9,19 +9,21 @@ log = logging.getLogger("jobpilot")
 DATA = Path(os.getenv("DATA_DIR", "data")); DATA.mkdir(parents=True, exist_ok=True)
 LOCK = threading.RLock()
 APP_FIELDS = ["id", "date", "title", "company", "location", "mode", "salary", "source",
-              "url", "match", "status", "resume_file", "notes"]
+              "url", "match", "status", "resume_file", "notes", "applied_on"]
 USER_FIELDS = ["id", "email", "pw_hash", "role", "api_token", "created"]
-STATUSES = ["Ready", "Applied", "Interview", "Offer", "Rejected", "Skipped", "Failed"]
+STATUSES = ["To apply", "Applying", "Applied", "Interview", "Offer", "Rejected", "Skipped", "Failed"]
 
 DEFAULT_PREFS = {
     "roles": [], "exclude": [], "locations": [], "modes": ["remote", "hybrid", "onsite"],
     "min_salary_lpa": 0, "max_per_run": 15, "min_match": 40, "interval_hours": 12,
-    "auto_run": True, "greenhouse": [], "lever": [], "adzuna": True, "remotive": True,
+    "auto_run": True, "greenhouse": [], "lever": [], "ashby": [], "workable": [], "adzuna": True, "remotive": True,
+    "remoteok": True, "browser_sources": ["naukri"], "offline_notified": False,
+    "autopilot": {"enabled": False, "min_match": 60, "max_per_day": 10, "discover_hours": 6, "apply_hours": 4, "refresh_naukri": True},
     "last_run": "", "last_naukri_refresh": "", "last_worker_seen": "",
     "profile": {"full_name": "", "email": "", "phone": "", "city": "", "linkedin": "",
                 "github": "", "website": "", "current_ctc": "", "expected_ctc": "",
                 "notice_period": "", "years_exp": ""},
-    "llm": {"provider": "gemini", "model": "gemini-2.5-flash-lite", "base_url": ""},
+    "llm": {"provider": "groq", "model": "llama-3.3-70b-versatile", "base_url": ""},
     "notify": {"telegram_chat": "", "email_to": "", "smtp_host": "", "smtp_port": 587, "smtp_user": ""},
 }
 
@@ -196,7 +198,11 @@ def set_secret(uid, key, value):
 
 # ---------- applications (CSV "DB") ----------
 def apps_path(uid): return udir(uid) / "applications.csv"
-def list_apps(uid): return read_csv(apps_path(uid), APP_FIELDS)
+def list_apps(uid):
+    rows = read_csv(apps_path(uid), APP_FIELDS)
+    for r in rows:
+        if r.get("status") == "Ready": r["status"] = "To apply"   # old name
+    return rows
 def known_urls(uid): return {a["url"] for a in list_apps(uid)}
 
 def add_app(uid, **row):
@@ -208,6 +214,7 @@ def add_app(uid, **row):
         return row["id"]
 
 def update_app(uid, app_id, **fields):
+    if fields.get("status") == "Applied": fields.setdefault("applied_on", datetime.utcnow().strftime("%Y-%m-%d"))
     with LOCK:
         rows = list_apps(uid); hit = False
         for r in rows:
@@ -235,3 +242,15 @@ def save_resume(uid, fs):
         (udir(uid) / f"base.{e}").unlink(missing_ok=True)
     p = udir(uid) / f"base.{ext}"; fs.save(p); sync(p)
     return p
+
+
+def applied_today(uid):
+    t = datetime.utcnow().strftime("%Y-%m-%d")
+    return sum(1 for a in list_apps(uid) if a.get("applied_on") == t and a["status"] == "Applied")
+
+def save_job_text(uid, app_id, text):
+    d = udir(uid) / "jobtext"; d.mkdir(exist_ok=True); (d / f"{app_id}.txt").write_text(text or "")
+
+def job_text(uid, app_id):
+    p = udir(uid) / "jobtext" / f"{app_id}.txt"
+    return p.read_text() if p.exists() else ""

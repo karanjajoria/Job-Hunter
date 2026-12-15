@@ -10,7 +10,7 @@ def _get(url, **kw):
 
 def _mode(text):
     t = (text or "").lower()
-    return "remote" if "remote" in t else "hybrid" if "hybrid" in t else "onsite"
+    return "remote" if re.search(r"remote|work from home|wfh", t) else "hybrid" if "hybrid" in t else "onsite"
 
 def _job(title, company, location, url, desc, source, salary="", mode=None):
     return {"title": title or "", "company": company or "", "location": location or "", "url": url or "",
@@ -49,6 +49,21 @@ def lever(slug):
                  j.get("descriptionPlain"), "Lever", mode=_mode(j.get("workplaceType")))
             for j in _get(f"https://api.lever.co/v0/postings/{slug}", params={"mode": "json"})]
 
+def remoteok():
+    return [_job(j["position"], j.get("company"), j.get("location") or "Remote", j["url"], j.get("description"), "RemoteOK",
+                 f"USD {j['salary_min']}-{j['salary_max']}" if j.get("salary_min") else "", "remote")
+            for j in _get("https://remoteok.com/api") if isinstance(j, dict) and j.get("position")]
+
+def ashby(slug):
+    d = _get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
+    return [_job(j["title"], slug, j.get("location"), j.get("jobUrl") or j.get("applyUrl"), j.get("descriptionPlain"), "Ashby",
+                 mode="remote" if j.get("isRemote") else None) for j in d.get("jobs", [])]
+
+def workable(slug):
+    d = _get(f"https://apply.workable.com/api/v1/widget/accounts/{slug}", params={"details": "true"})
+    return [_job(j["title"], slug, ", ".join(x for x in (j.get("city"), j.get("country")) if x), j.get("url") or j.get("shortlink"),
+                 j.get("description"), "Workable", mode="remote" if j.get("telecommuting") else None) for j in d.get("jobs", [])]
+
 def search(prefs, secrets):
     kws = [k for k in prefs["roles"] if k]
     out = []
@@ -58,6 +73,9 @@ def search(prefs, secrets):
     if prefs["adzuna"] and secrets.get("adzuna_id"):
         tasks.append(("Adzuna", lambda: adzuna(kws, prefs["locations"], secrets["adzuna_id"],
                                                secrets["adzuna_key"], prefs["min_salary_lpa"])))
+    if prefs.get("remoteok"): tasks.append(("RemoteOK", remoteok))
+    tasks += [(f"Ashby:{s}", lambda s=s: ashby(s)) for s in prefs.get("ashby", [])]
+    tasks += [(f"Workable:{s}", lambda s=s: workable(s)) for s in prefs.get("workable", [])]
     tasks += [(f"Greenhouse:{s}", lambda s=s: greenhouse(s)) for s in prefs["greenhouse"]]
     tasks += [(f"Lever:{s}", lambda s=s: lever(s)) for s in prefs["lever"]]
     for name, fn in tasks:

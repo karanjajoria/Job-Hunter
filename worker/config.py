@@ -17,5 +17,4 @@ def load_config(interactive=True):
     if not url or not tok:
         sys.exit("Missing config: run start_agent once, or create worker/config.json with url and token.")
     c.update(url=url.rstrip("/"), token=tok)
-    c.setdefault("schedule", {"refresh_hours": 24, "discover_hours": 12})
     return c

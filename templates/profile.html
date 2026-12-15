@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<h1>Resume &amp; Profile</h1><p class="muted">Your resume is the source for every tailored version. Your details are used to fill application forms.</p>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<div class="box"><h2>Resume</h2><div class="pad">
+{% if resume %}<p>Current file: <b>{{ resume.name }}</b> &middot; text read: <b>{{ chars }}</b> characters
+{% if chars < 300 %}<br><span style="color:var(--red)">Too little text could be read. This is usually a scanned or image-only PDF, and tailoring cannot work. Upload a DOCX or a PDF exported from Word/Google Docs.</span>{% else %}<span style="color:var(--grn)"> &#10003; readable</span>{% endif %}</p>
+{% else %}<p>No resume uploaded yet.</p>{% endif %}
+<input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF or DOCX recommended (Naukri accepts only these), up to 5 MB. Your original file is never changed.</small></div></div>
+<div class="box"><h2>Details for application forms</h2><div class="pad"><div class="row">
+{% for k,l in [('full_name','Full name'),('email','Email'),('phone','Phone'),('city','Current city'),('linkedin','LinkedIn URL'),('github','GitHub URL'),('website','Website'),('years_exp','Years of experience'),('current_ctc','Current CTC'),('expected_ctc','Expected CTC'),('notice_period','Notice period')] %}
+<div><label>{{l}}</label><input type="text" name="p_{{k}}" value="{{ p.profile[k] }}"></div>{% endfor %}</div></div></div>
+<button class="btn pri">Save</button></form>{% endblock %}

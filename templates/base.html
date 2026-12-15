@@ -3,7 +3,9 @@
 {% if g.user %}
 <div class="hdr"><a class="brand" href="/">JobPilot</a><span class="muted">/ {{ g.user.email }}</span><span class="sp"></span>
 <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button>Sign out</button></form></div>
-<nav class="tabs">{% for p,l in [('/','Overview'),('/applications','Applications'),('/preferences','Preferences'),('/settings','Settings'),('/manual','User manual')] %}<a href="{{p}}" class="{{ 'on' if request.path==p }}">{{l}}</a>{% endfor %}</nav>
+<nav class="tabs">{% for p,l in [('/','Dashboard'),('/jobs','Jobs'),('/search','Job Search'),('/profile','Resume & Profile'),('/autopilot','Autopilot'),('/settings','Settings'),('/help','Help')] %}<a href="{{p}}" class="{{ 'on' if request.path==p }}">{{l}}</a>{% endfor %}</nav>
 {% endif %}
-<main>{% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{c}}">{{m}}</div>{% endfor %}{% block body %}{% endblock %}</main>
+<main>{% block body %}{% endblock %}</main>
+{% set msgs = get_flashed_messages(with_categories=true) %}
+<div id="flashes" hidden data-flashes="{{ msgs|tojson|forceescape }}"></div><div id="toasts" aria-live="polite"></div>
 <script src="{{ url_for('static', filename='app.js') }}"></script></body></html>

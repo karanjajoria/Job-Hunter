@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}
+<h1>Jobs</h1><p class="muted">Every job JobPilot found or you applied to. Change the status as things progress.</p>
+<form method="get" class="row" style="margin-bottom:12px"><div><input type="text" name="q" value="{{q}}" placeholder="Search title or company"></div>
+<div><select name="status"><option value="">All statuses</option>{% for s in statuses %}<option {{ 'selected' if s==st }}>{{s}}</option>{% endfor %}</select></div>
+<div><button class="btn">Filter</button> <a class="btn" href="/jobs/export.csv">Download CSV</a></div></form>
+{% if pending %}<form method="post" action="/jobs/tailor-all" data-ajax style="margin-bottom:12px"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn pri">Tailor {{ pending }} pending resume{{ 's' if pending>1 }}</button> <span class="muted">Jobs below without a tailored resume.</span></form>{% endif %}
+<div class="box tw"><table><tr><th>Date</th><th>Role</th><th>Company</th><th>Source</th><th>Match</th><th>Resume</th><th>Status</th></tr>
+{% for a in rows %}<tr><td class="mono">{{a.date}}</td><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a><small>{{a.location}} &middot; {{a.mode}}{% if a.salary %} &middot; {{a.salary}}{% endif %}{% if a.notes %} &middot; {{a.notes}}{% endif %}</small></td>
+<td>{{a.company}}</td><td>{{a.source}}</td><td>{{a.match}}%</td>
+<td>{% if a.resume_file %}<a href="/resume/{{a.id}}">Tailored .docx</a>{% else %}<span class="muted">Original</span>
+<form method="post" action="/jobs/{{a.id}}/tailor" data-ajax><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn sm">Tailor now</button></form>{% endif %}</td>
+<td><form method="post" action="/jobs/{{a.id}}/status" data-ajax><input type="hidden" name="csrf" value="{{ csrf() }}"><select name="status" data-auto>{% for s in statuses %}<option {{ 'selected' if s==a.status }}>{{s}}</option>{% endfor %}</select></form></td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nothing here yet. Add job titles in Job Search, then press "Search jobs now" on the Dashboard.</td></tr>{% endfor %}</table></div>{% endblock %}

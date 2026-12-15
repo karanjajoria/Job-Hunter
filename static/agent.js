@@ -25,7 +25,7 @@
     b.addEventListener("click", function () {
       var auto = document.getElementById("auto").checked;
       if (auto && b.dataset.run === "apply" && !confirm("Submit applications without asking you first? Wrong answers could be sent to employers.")) return;
-      call("/run", { cmd: b.dataset.run, auto: auto }).then(poll).catch(offline);
+      call("/run", { cmd: b.dataset.run, auto: auto }).then(function (r) { if (window.toast) window.toast(r.started ? "Started: " + b.dataset.run + ". Watch the log below." : "The agent is busy with another task.", r.started ? "ok" : "error"); poll(); }).catch(offline);
     });
   });
   poll(); setInterval(poll, 3000);

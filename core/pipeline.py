@@ -35,43 +35,62 @@ def keep(job, prefs):
     return True
 
 def tailor(uid, job, base_text, prefs):
+    if not base_text.strip():
+        raise RuntimeError("Could not read any text from your resume (scanned/image PDF?). Upload a DOCX or a text-based PDF in Resume & Profile.")
     key = store.get_secret(uid, "llm_key")
-    if not key and not llm.is_local(prefs["llm"]): return None, "No LLM key set"
+    if not key and not llm.is_local(prefs["llm"]): raise RuntimeError("No AI key saved. Add one in Settings -> AI model.")
     out = llm.complete(prefs["llm"], key, SYSTEM,
-                       f"JOB: {job['title']} at {job['company']}\n{job['description'][:4000]}\n\nRESUME:\n{base_text[:8000]}")
+                       f"JOB: {job['title']} at {job['company']}\n{job.get('description', '')[:4000]}\n\nRESUME:\n{base_text[:8000]}")
     body, _, cover = out.partition("---COVER---")
+    if len(body.strip()) < 200: raise RuntimeError("The AI returned an unusably short resume. Try a different model.")
     return body.strip(), cover.strip()
 
+def base_text(uid):
+    bp = store.base_resume(uid)
+    try: return resume.extract_text(bp) if bp else ""
+    except Exception: return ""
+
+def tailor_app(uid, aid, prefs=None, text=None):
+    """Tailor the resume for one tracked job. Returns (ok, message)."""
+    prefs = prefs or store.load_prefs(uid); a = store.get_app(uid, aid)
+    if not a: return False, "Job not found."
+    try:
+        body, cover = tailor(uid, {"title": a["title"], "company": a["company"], "description": store.job_text(uid, aid)},
+                             text if text is not None else base_text(uid), prefs)
+        fname = f"resumes/{aid}.docx"
+        resume.md_to_docx(body, store.udir(uid) / fname)
+        (store.udir(uid) / f"resumes/{aid}.cover.txt").write_text(cover or "")
+        store.update_app(uid, aid, resume_file=fname, notes=""); return True, "Tailored resume created."
+    except Exception as e:
+        msg = str(e)[:220]; store.update_app(uid, aid, notes=f"Not tailored: {msg}"); log.warning("tailor failed: %s", msg)
+        return False, msg
+
+def tailor_pending(uid, limit=10):
+    prefs, text = store.load_prefs(uid), base_text(uid); done = fail = 0
+    for a in [a for a in store.list_apps(uid) if a["status"] == "To apply" and not a["resume_file"]][:limit]:
+        ok, msg = tailor_app(uid, a["id"], prefs, text); done += ok; fail += not ok
+        if not ok and ("limit" in msg.lower() or "HTTP 4" in msg and "401" in msg): break
+        time.sleep(5)
+    return done, fail
+
 def process_jobs(uid, found, prefs=None):
-    prefs = prefs or store.load_prefs(uid)
-    bp = store.base_resume(uid); text = resume.extract_text(bp) if bp else ""
+    prefs = prefs or store.load_prefs(uid); text = base_text(uid)
     kws, rtoks = [k.lower() for k in prefs["roles"] if k], _tok(text)
     seen = store.known_urls(uid); added = []; llm_ok = True
-    ranked = sorted(({**j, "match": score(j, kws, rtoks)} for j in found if j["url"] and keep(j, prefs)),
-                    key=lambda j: -j["match"])
+    ranked = sorted(({**j, "match": score(j, kws, rtoks)} for j in found if j["url"] and keep(j, prefs)), key=lambda j: -j["match"])
     for j in ranked:
         if len(added) >= prefs["max_per_run"]: break
         if j["url"] in seen or j["match"] < prefs["min_match"]: continue
-        seen.add(j["url"]); fname = ""; note = ""
-        if text and llm_ok:
-            try:
-                body, cover = tailor(uid, j, text, prefs)
-                if body:
-                    aid = store.add_app(uid, title=j["title"], company=j["company"], location=j["location"],
-                        mode=j["mode"], salary=j["salary"], source=j["source"], url=j["url"],
-                        match=j["match"], status="Ready")
-                    fname = f"resumes/{aid}.docx"
-                    resume.md_to_docx(body, store.udir(uid) / fname)
-                    (store.udir(uid) / f"resumes/{aid}.cover.txt").write_text(cover or "")
-                    store.update_app(uid, aid, resume_file=fname); added.append(j); time.sleep(4); continue
-                note = cover or ""
-            except Exception as e:
-                note = f"Tailoring failed: {str(e)[:120]}"; log.warning(note)
-                if "429" in str(e): llm_ok = False; note = "LLM free-tier limit reached; used base resume"
-        store.add_app(uid, title=j["title"], company=j["company"], location=j["location"], mode=j["mode"],
-                      salary=j["salary"], source=j["source"], url=j["url"], match=j["match"],
-                      status="Ready", notes=note or "Using base resume")
-        added.append(j)
+        seen.add(j["url"])
+        aid = store.add_app(uid, title=j["title"], company=j["company"], location=j["location"], mode=j["mode"],
+                            salary=j["salary"], source=j["source"], url=j["url"], match=j["match"], status="To apply")
+        store.save_job_text(uid, aid, j["description"]); added.append(j)
+        if llm_ok:
+            ok, msg = tailor_app(uid, aid, prefs, text)
+            if not ok and "limit" in msg.lower(): llm_ok = False
+            elif ok: time.sleep(5)  # stay under free-tier per-minute limits
+        else:
+            store.update_app(uid, aid, notes="Not tailored: AI free-tier limit reached; use 'Tailor' later")
     return added
 
 def run_for_user(uid):
@@ -86,7 +105,7 @@ def run_for_user(uid):
         store.save_prefs(uid, prefs)
         if added:
             lines = [f"- {a['title']} @ {a['company']} ({a['match']}%) {a['url']}" for a in added[:8]]
-            notify.send(uid, f"JobPilot: {len(added)} new jobs ready to apply", "\n".join(lines))
+            notify.send(uid, f"JobPilot: {len(added)} new jobs found", "\n".join(lines))
         return len(added)
     except Exception as e:
         log.exception("run failed"); notify.send(uid, "JobPilot run failed", str(e)[:300]); return None

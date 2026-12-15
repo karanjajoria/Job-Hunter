@@ -1,0 +1,22 @@
+# Optional: applies to COMPANY CAREER PAGES from GitHub's free cloud runners, so your PC can be off.
+# Naukri/Indeed are excluded (they block cloud IPs and need your login). Needs Autopilot ON in the app.
+# Setup: GitHub repo -> Settings -> Secrets and variables -> Actions -> add JOBPILOT_URL and JOBPILOT_TOKEN.
+name: cloud-apply
+on:
+  schedule: [{cron: "0 */6 * * *"}]
+  workflow_dispatch: {}
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r worker/requirements.txt && python -m playwright install --with-deps chromium
+      - run: python worker/local_worker.py apply --autopilot --only career --limit 5
+        env:
+          JOBPILOT_URL: ${{ secrets.JOBPILOT_URL }}
+          JOBPILOT_TOKEN: ${{ secrets.JOBPILOT_TOKEN }}
+          JP_HEADLESS: "1"
+          JP_BG: "1"

@@ -2,186 +2,239 @@
 
 [TOC]
 
-## 1. What JobPilot does
+## What JobPilot does
 
-1. **Finds** jobs that match your keywords, locations, work mode and minimum package.
+1. **Finds** jobs matching your titles, locations, work mode and minimum package, from job boards and company career pages.
 2. **Scores** each job against your resume and drops weak matches and duplicates.
-3. **Tailors** your resume (and writes a short cover note) for each job using an LLM.
-4. **Queues** the job as `Ready` and **notifies** you.
-5. **Applies** when you press a button (a local agent on your computer fills the form; you approve).
-6. **Tracks** everything in a table you can filter and export.
+3. **Tailors** your resume (plus a short cover note) for each job using an AI model.
+4. **Applies** with your tailored resume, either when you press a button or fully automatically with **Autopilot**.
+5. **Tracks** everything on the **Jobs** page and **notifies** you on Telegram or email.
 
-The website runs on a free server. The browser automation (applying, Naukri) runs on **your computer** through the *local agent*, because Naukri and Indeed block cloud servers.
+The website runs on a free server. Browser work (Naukri, Indeed, application forms) runs through the **local agent** on your own computer, because those sites block cloud servers and need your login.
 
-## 2. Cost: everything is free
+## Everything is free
 
-Hosting (Render free), code (GitHub), storage (Google Drive), jobs (public APIs and a free Adzuna key), alerts (Telegram or Gmail), keep-alive (a free uptime monitor), automation (Playwright). For the LLM use a **free** provider: Google Gemini, Groq, OpenRouter free models, or Ollama on your PC. Anthropic and OpenAI work but are paid.
+| Part | Free option | Catch |
+|---|---|---|
+| Hosting | Render free web service | Sleeps after 15 idle minutes; disk is erased on restart |
+| Permanent storage | Google Drive (15 GB) | One-time setup |
+| AI model | **Groq** (recommended), Google Gemini, OpenRouter free models, Ollama on your PC | Rate limits; some free tiers may use prompts to improve products |
+| Jobs | Remotive, RemoteOK, Greenhouse, Lever, Ashby, Workable; Adzuna free key; Naukri/Indeed via the agent | Fair-use limits |
+| Alerts | Telegram bot, Gmail SMTP | none |
+| Automation | Playwright, GitHub Actions (optional) | Runs on your PC; Actions has monthly free minutes |
 
-Free-tier catches: Render sleeps after 15 idle minutes (first load takes about a minute) and wipes its disk on restart, so data lives in Google Drive. LLM free tiers have daily and per-minute limits, and some providers may use free-tier prompts to improve their products. Your resume contains personal data, so read the provider's terms.
+Your resume is personal data. Read your AI provider's data terms before choosing.
 
-## 3. Setup checklist
+## Quick start
 
-- [ ] Account created (Section 4)
-- [ ] LLM key saved in **Settings** (Section 6.1)
-- [ ] Notification channel saved and test received (6.3)
-- [ ] Resume uploaded and keywords saved in **Preferences** (Section 5)
-- [ ] **Run search now** produced jobs (Section 7)
-- [ ] Local agent installed and showing "online" (Section 10)
+1. Create your account.
+2. **Resume & Profile**: upload your resume and fill in your details.
+3. **Job Search**: add job titles and locations.
+4. **Settings**: connect an AI model, then press **Save & test AI model**.
+5. **Settings**: connect Telegram, then press **Save & send test notification**.
+6. **Dashboard**: press **Search jobs now**; jobs appear on **Jobs**.
+7. Install the local agent (below), then turn on **Autopilot**.
 
-## 4. Accounts and security
+The **Get started** box on the Dashboard ticks these off for you.
 
-- **Sign up** needs an email, a password of 10 or more characters, and an invite code when the owner uses invite mode. The first account ever created is the admin and needs no code.
-- **Sign in** is throttled to 10 attempts per 10 minutes. Sessions last 14 days. Use **Sign out** on shared computers.
-- Your data is stored in your own folder; other users cannot see it. API keys and passwords you enter are stored encrypted.
-- The **worker token** (Settings, bottom) lets the local agent read your queue and download your resume. Treat it like a password. To replace it, tick *Generate a new token* in Settings, save, then put the new token in `worker/config.json` on your computer.
+## The pages
 
-## 5. Preferences page
+| Page | Use it to |
+|---|---|
+| **Dashboard** | See totals, Autopilot status, setup progress, and start a search or the agent's tasks |
+| **Jobs** | Review every job, download tailored resumes, change statuses, export CSV |
+| **Job Search** | Choose what to look for and where |
+| **Resume & Profile** | Upload your resume; enter the details used on application forms |
+| **Autopilot** | Turn on hands-free searching and applying, and set safety limits |
+| **Settings** | Connect the AI model, notifications, job source keys; get your agent token |
+| **Help** | This manual |
+
+Messages (saved, errors, results) pop up in the bottom-right corner of your screen wherever you are on the page, and the page keeps its scroll position. Click a message to dismiss it; errors stay longer.
+
+## Set up permanent storage (Google Drive)
+
+Render's free disk is erased on every restart. If the Dashboard shows a red "data will be erased" banner, follow INSTALL.md step 4 (Google Cloud OAuth, then set `STORAGE=gdrive`). Until then, your settings, API keys and Telegram details can disappear, which is the most common reason notifications or the AI "suddenly stop working".
+
+## Connect an AI model
+
+Go to **Settings -> 1. AI model**. Choose a provider (model and address fill in automatically), paste your key, press **Save & test AI model**. A pop-up tells you if it worked or the exact reason it failed.
+
+### Groq (free, recommended)
+1. Go to **console.groq.com** and sign up (no card needed).
+2. Open **API Keys -> Create API Key**, name it `jobpilot`, copy the key (starts with `gsk_`). It is shown once.
+3. In JobPilot choose **Groq (free tier)**. Keep the model `llama-3.3-70b-versatile` (if Groq says the model was retired, pick another from console.groq.com/docs/models).
+4. Paste the key, press **Save & test AI model**.
+
+Free limits are per minute and per day (about 12,000 tokens per minute on larger models). JobPilot waits and retries automatically, so tailoring several jobs takes a few minutes. Keep "Max new jobs per search" at 5-10. For more headroom try `llama-3.1-8b-instant`.
+
+### xAI Grok
+If you meant **Grok from xAI**: it has **no permanent free tier**. New console accounts have received promotional credits (about $25 at the time of writing, which can change), then it is pay-per-use.
+1. Sign up at **console.x.ai**, check your credits, create an API key (starts with `xai-`).
+2. Choose **xAI Grok** in JobPilot. Set Model to a current name from docs.x.ai (for example `grok-4.3`).
+3. Paste the key and test.
+If you want free, use Groq (a different company; similar-sounding name).
+
+### Other free options
+- **Google Gemini:** key at aistudio.google.com/apikey. Some models allow only a few requests per day.
+- **OpenRouter:** key at openrouter.ai/keys; pick a free model; low daily cap.
+- **Ollama:** free and private, but only works if JobPilot itself runs on your own computer.
+
+### If tailoring isn't working
+Open **Jobs**; the **Notes** column says why each job wasn't tailored. Fix it, then press **Tailor now** on a job or **Tailor N pending resumes** for all.
+
+| Message | Fix |
+|---|---|
+| No AI key saved | Paste the key in Settings and save |
+| HTTP 401 / key rejected | Key is wrong or expired; create a new one; no spaces |
+| HTTP 404 / model not found | Model name is retired or misspelled; copy a current one from the provider |
+| HTTP 429 / limit reached | Free limit hit; wait a few minutes or lower "Max new jobs"; JobPilot retries on its own |
+| Could not read any text from your resume | Your PDF is a scan/image. Upload a DOCX or a PDF exported from Word/Google Docs |
+| Empty reply | Pick a non-"thinking" model such as the Groq default |
+| Settings vanished | Storage is `local`; set up Google Drive |
+
+## Connect notifications
+
+### Telegram (step by step)
+1. In Telegram search **@BotFather**, send `/newbot`, choose a name and a username ending in `bot`. Copy the **token** it gives you (looks like `123456789:AAH...`).
+2. **Open your new bot** (tap the link BotFather sends) and press **Start**. *A bot cannot message you until you do this.* This is the most common reason nothing arrives.
+3. In JobPilot **Settings -> 2. Notifications** paste the token.
+4. Press **Find my Telegram chat ID**. JobPilot saves the token, reads your chat ID from the bot, and fills it in.
+5. Press **Save & send test notification**. A message should arrive within seconds.
+
+| Pop-up says | Meaning |
+|---|---|
+| Bot token is invalid | Copy the token again from BotFather |
+| Chat ID is wrong, or you never pressed Start | Press Start in your bot, then use **Find my Telegram chat ID** |
+| Bot is valid but has no messages yet | Send "hi" to the bot, then try again |
+| Telegram needs BOTH a token and a chat ID | Fill both |
+| Saved but chat ID looks wrong | Chat IDs are numbers (groups start with `-`); don't type the bot's @name |
+
+If nothing helps, check the Dashboard for the red storage banner: with local storage, restarts erase your token and chat ID.
+
+### Email (optional)
+Open "Or use email" and fill recipient, SMTP host, port, user and password. For Gmail: host `smtp.gmail.com`, port `587`, your address as user, and an **App Password** (Google Account -> Security -> 2-Step Verification -> App passwords), not your normal password.
+
+### What you are notified about
+New jobs found, every application the agent submits or fails, and "Autopilot paused" if your agent is offline for 36 hours.
+
+## Resume & Profile
+
+- Upload PDF or DOCX (Naukri accepts only these). The page shows how many characters were read. **Under 300 means the file is probably a scan and tailoring cannot work.**
+- Fill in your details (name, phone, links, CTC, notice period, experience, city). The agent types these into application forms, so keep them accurate.
+
+## Job Search
 
 | Field | What it does |
 |---|---|
-| **Resume** | PDF, DOCX or TXT up to 5 MB. Uploading again replaces it. Your original is never modified. |
-| **Job titles / keywords** | A job must contain at least one in its title or opening description. Use short, broad terms such as `Python`, `Data Engineer`. One per line or comma-separated. Searches use the first 5. |
-| **Exclude words** | Skips jobs whose title or opening description contains any of these (`intern`, `unpaid`). |
-| **Locations** | On-site and hybrid jobs must mention one of these. Remote jobs always pass the location check. Leave empty for anywhere. |
-| **Work mode** | Remote, hybrid, on-site. Only ticked modes are kept. |
-| **Minimum package (LPA)** | Drops jobs whose listed salary is below this. Jobs with no listed salary are kept, since most don't list one. |
-| **Minimum match score** | 0 to 100. Based on title match (up to 45 points) and keyword overlap with your resume (up to 55). Start at 40; raise it for fewer, better matches. |
-| **Max new jobs per run** | Caps how many jobs are queued and tailored per search. Keep this at 5 to 10 on free LLM tiers. |
-| **Search every (hours)** | How often automatic search runs. |
-| **Search automatically** | Turns the scheduled search on or off. |
-| **Remotive / Adzuna** | Which job sources to use. Adzuna needs free keys (Settings). |
-| **Greenhouse / Lever boards** | Company career pages. If the URL is `boards.greenhouse.io/acme` or `jobs.lever.co/acme`, enter `acme`. Every opening is checked against your keywords. |
-| **Your details** | Name, phone, links, CTC, notice period and so on. The local agent uses these to fill application forms, so keep them accurate. |
+| Job titles / keywords | Job must contain one in its title or opening text. Use broad terms (`Python`, `Data Engineer`) |
+| Exclude words | Skips jobs containing any (`intern`, `unpaid`) |
+| Locations | On-site/hybrid jobs must match; remote always passes |
+| Work mode | Remote, hybrid, on-site |
+| Minimum package (LPA) | Skips jobs whose listed salary is lower; unlisted salaries are kept |
+| Minimum match score | 0-100: title match (up to 45) plus resume keyword overlap (up to 55). Start at 40 |
+| Max new jobs per search | Caps jobs queued and tailored per search |
+| Search every (hours) / Search automatically | Server-side schedule |
+| Job boards | Remotive, RemoteOK, Adzuna (free keys in Settings) |
+| Sites searched by your agent | Naukri, Indeed India (applying on Indeed is manual) |
+| Company career pages | Enter the company's short name from `boards.greenhouse.io/<name>`, `jobs.lever.co/<name>`, `jobs.ashbyhq.com/<name>` or `apply.workable.com/<name>` |
 
-## 6. Settings page
+Searches run automatically on the schedule, or press **Search jobs now** on the Dashboard. A job link is never added twice.
 
-### 6.1 LLM for resume tailoring
-Pick a provider; the model and address fill in automatically. Paste your API key and save.
+## Jobs
 
-| Provider | Where to get a key | Notes |
-|---|---|---|
-| Google Gemini (default, free) | aistudio.google.com/apikey | Some models have small daily limits. Lower "Max new jobs per run". |
-| Groq (free) | console.groq.com | Fast; rate limits apply. |
-| OpenRouter (free models) | openrouter.ai/keys | Use free models only; daily cap is low. |
-| Ollama (free) | ollama.com | Works only if JobPilot runs on your own computer. |
-| Anthropic / OpenAI | their consoles | Paid. |
+Every job found, with date, source, match score, resume and status. Search, filter by status, change status from the dropdown (saved instantly), download the tailored `.docx`, or **Download CSV**.
 
-Model names change. If a run says tailoring failed, check the provider's model list and update the **Model** field.
-When the free limit is hit mid-run, the remaining jobs are still queued with your base resume and the Notes column says so.
+| Status | Meaning |
+|---|---|
+| To apply | Waiting (formerly called "Ready") |
+| Applying | An agent has claimed it right now |
+| Applied | Submitted and confirmed |
+| Interview / Offer / Rejected | You update these as replies arrive |
+| Skipped | Not applied automatically (see Notes: CAPTCHA, extra questions, external site) |
+| Failed | Tried but not confirmed; check Notes |
 
-### 6.2 Adzuna keys (free)
-Register at developer.adzuna.com, create an app, and paste the App ID and App key. This adds India-wide job search.
+CSV columns: id, date, title, company, location, mode, salary, source, url, match, status, resume_file, notes, applied_on.
 
-### 6.3 Notifications
-**Telegram:** message @BotFather, send `/newbot`, paste the token. Send any message to your new bot, open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser, and copy the number after `"chat":{"id":` into *Telegram chat ID*.
-**Email:** fill *Send email to*, SMTP host, port, user and password. For Gmail: host `smtp.gmail.com`, port `587`, your address as user, and an **App Password** (Google Account → Security → 2-Step Verification → App passwords), not your normal password.
-Press **Save and send test notification**. "No notification channel is configured" means a channel is missing a field (Telegram needs both token and chat ID; email needs all four fields plus the password).
+## Tailored resumes
 
-You are notified when a search finds new jobs, when the worker reports a result (applied, skipped, failed), and when a run fails.
+Each job gets a Word file that reorders and rewords your real experience for the posting, plus a cover note. The AI is instructed never to invent employers, dates, skills or numbers, but mistakes are possible: spot-check a few before trusting Autopilot. If tailoring fails, the job is still queued with your original resume.
 
-### 6.4 Worker token
-Shown at the bottom of Settings. The agent asks for it once on first start.
-
-## 7. Searching for jobs
-
-- **Automatic:** every 15 minutes the server checks whether your search interval has passed and runs if so.
-- **Manual:** **Overview → Run search now**. Results appear in Applications within a minute or two.
-- A job link is never added twice.
-- Sources: Remotive (remote jobs), Adzuna (needs keys), Greenhouse and Lever boards you list, and Naukri through the local agent (Section 10).
-
-## 8. Overview and Applications pages
-
-**Overview:** counts by status, a 14-day activity chart, last search time, when the local worker was last seen, when Naukri was last refreshed, and the latest jobs.
-
-**Applications:** every job in your database.
-- Search by title or company; filter by status.
-- Change a job's status from its dropdown (saved immediately).
-- **Tailored .docx** downloads the resume made for that job; "Base" means your original resume is used.
-- **Download CSV** exports the whole table.
-
-Statuses: `Ready` (waiting to be applied) · `Applied` · `Interview` · `Offer` · `Rejected` · `Skipped` · `Failed`.
-
-CSV columns: id, date, title, company, location, mode, salary, source, url, match, status, resume_file, notes.
-
-## 9. Tailored resumes
-Each job gets a Word file that reorders and rewords your real experience to fit the posting, plus a short cover note. The instructions forbid inventing employers, dates, skills or numbers, but LLMs can still make mistakes. **Read it before you send it.** The plain formatting is deliberate so ATS systems read it cleanly; re-style it in Word if you like.
-
-## 10. Local agent (the buttons on the dashboard)
+## Local agent
 
 ### What it is
-A small program on your computer (`worker/agent.py`) that listens on `127.0.0.1:8765`, reachable only from your own machine. The dashboard buttons call it, and it starts the worker, which opens a real browser window.
-It only accepts requests that come from your JobPilot site **and** carry your token, and it can start only three fixed commands.
+A small program (`worker/agent.py`) on your computer. Dashboard buttons call it, and with Autopilot ON it also works by itself: every 5 minutes it asks the server what to do, and runs it in a real browser window. It listens only on your own machine, accepts requests only from your JobPilot site with your token, and can run only four fixed tasks.
 
-### Install and start
-See INSTALL.md step 7: run `worker/start_agent.bat` (Windows) or `bash worker/start_agent.sh` (Mac/Linux). Enter your JobPilot address and worker token once. Keep the window open. To make it start at login, add it to your startup items (INSTALL.md).
+### Install
+Run `worker/start_agent.bat` (Windows) or `bash worker/start_agent.sh` (Mac/Linux). Enter your JobPilot address and token (Settings -> 4) once. Leave the window open or minimized. To start at login: Windows `shell:startup` shortcut; Mac Login Items; Linux `@reboot` cron. See INSTALL.md.
+For Autopilot, use a computer that is on most of the day. Use Chrome, Edge or Firefox for the dashboard (not Safari) and allow local network access if Chrome asks. Installing Google Chrome helps the agent avoid bot blocks.
 
-### Requirements
-Chrome, Edge or Firefox for the dashboard (Safari won't work). If Chrome asks to allow the site to access local network devices, choose **Allow**.
-The dashboard's Local worker box tells you if the agent is not reachable.
-
-### The buttons
-| Button | What happens |
+### Dashboard buttons
+| Button | Does |
 |---|---|
-| **Find Naukri jobs** | Opens Naukri search pages for your first 5 keywords, collects listings, and sends them to JobPilot, which filters, scores, tailors and queues them. |
-| **Apply to Ready jobs** | Opens up to 10 queued jobs one by one, fills your details, uploads the tailored resume, and shows a blue banner: **Submit** or **Skip**. Results are saved to the dashboard and notified. |
-| **Refresh Naukri profile** | Re-uploads your resume to your Naukri profile so its "last updated" date refreshes. |
+| Collect jobs from Naukri/Indeed | Searches the sites chosen in Job Search and sends listings to the server to be filtered, scored and tailored |
+| Apply to queued jobs | Opens each queued job, fills your details, uploads the tailored resume, and shows a **Submit / Skip** banner in the browser window |
+| Refresh Naukri profile | Re-uploads your resume to Naukri so your profile shows as recently updated |
+| Test browser sites | Checks Naukri and Indeed and prints a **DIAGNOSIS** (blocked? logged in? layout changed?). Screenshots go to `worker/diagnostics/` |
 
-The log under the buttons shows live progress. Only one task runs at a time.
-The checkbox **Submit without asking me** skips the banner. It can send wrong answers to employers and raises the risk of account restrictions. Start without it.
+"Submit without asking me" skips the banner: risky, so prefer Autopilot's safer rules (below).
 
 ### First login
-The first time a task needs Naukri, a login page appears in the browser window. Log in yourself. The session is saved in `worker/browser_profile` on your computer. Your password is never stored by JobPilot or sent to the server.
+The first time, a Naukri login page opens. Log in yourself and click **Done**. The session stays in `worker/browser_profile` on your computer; your password is never stored by JobPilot.
 
-### What the apply task does for each site
-- **Naukri:** clicks Apply. If Naukri doesn't confirm success (for instance it asks extra questions), the job is marked `Failed` with a note; finish it by hand.
-- **Greenhouse, Lever and other career pages:** opens the page, clicks an Apply link if there is one, fills known fields (name, email, phone, links, CTC, notice period, experience, city), uploads the resume, then waits for your banner decision.
-- Custom questions, CAPTCHAs and login walls are not handled. Those jobs end up `Skipped` or `Failed`; apply manually.
+### Naukri and Indeed notes
+Naukri and Indeed have no public API and use bot protection, so this is the least reliable part. If something fails, press **Test browser sites** and read the DIAGNOSIS.
 
-### Automatic background tasks
-While the agent runs, it automatically runs **Refresh Naukri profile** every 24 hours and **Find Naukri jobs** every 12 hours, first run about 5 minutes after start. These run in a hidden browser window, never submit applications, and need a saved Naukri login. If the login has expired they fail with a note in the log; press the button manually once to log in again. To change or disable the schedule, create `worker/config.json` with `"schedule": {"refresh_hours": 24, "discover_hours": 0}` (0 disables a task) next to the existing `url` and `token` entries.
-These tasks only run while your computer is on and the agent is running.
+| Diagnosis | Fix |
+|---|---|
+| BLOCKED by bot protection | Wait a few hours; use home internet (no VPN); keep the window visible; install Chrome |
+| NOT logged in | Press **Refresh Naukri profile** and log in |
+| no job links / cards found | Open the screenshot in `worker/diagnostics/`. A CAPTCHA means blocked; a normal page means the site's layout changed and selectors need updating |
 
-### Running by hand (optional)
-In `worker/`: `python local_worker.py apply|refresh|discover`. In a terminal it asks `[y/N]` instead of showing a banner.
+Jobs that say "Apply on company site" are Skipped; Naukri applications are marked Applied only when Naukri confirms; Indeed jobs are collected but you apply yourself.
 
-## 11. Recommended daily routine (5 minutes)
-1. Open the dashboard (give it a minute if it was asleep).
-2. Check **Applications** for new `Ready` jobs; skim the tailored resumes.
-3. Press **Apply to Ready jobs** and approve or skip each form.
-4. Update statuses as replies arrive (Interview, Offer, Rejected).
+## Autopilot
 
-## 12. Staying visible on Naukri
-Keep the agent running so the daily refresh happens, or press **Refresh Naukri profile** yourself once a day. Also keep your Naukri profile complete (headline, skills, current location, notice period). Don't run tasks more often than described: aggressive automation risks restrictions.
+**Autopilot** page -> tick **Turn Autopilot ON** and save. Then, with the agent running:
+- Every N hours the agent collects Naukri/Indeed jobs; the server searches boards and career pages and tailors resumes.
+- Every N hours the agent applies to up to 5 queued jobs, highest match first.
+- Once a day it refreshes your Naukri profile (optional).
+- You get a notification per application.
 
-## 13. Data, backup and privacy
-- Each user's files live in `data/user_data/<id>/`: `applications.csv`, `prefs.json`, encrypted `secrets.json`, your resume, and tailored resumes.
-- With Google Drive storage these sync to a **JobPilot** folder in the owner's Drive after each change and are restored when the server starts. Drive files are not encrypted at rest except API keys, so the owner's Google account must be kept secure.
-- Download your CSV from Applications any time. To delete an account, ask the owner to remove your folder and your row in `users.csv`.
+Settings: **minimum match %** (only apply above it), **maximum applications per day** (a hard cap enforced by the server across all workers), and the two intervals.
 
-## 14. For the owner/admin
-- **Invite users:** share the app URL and the `INVITE_CODE` from Render → Environment.
-- **Close sign-ups:** set `REGISTRATION=closed`.
-- **Never change `SECRET_KEY`:** stored API keys become unreadable.
-- **Server logs:** Render → your service → Logs.
-- **Updates:** push to GitHub and Render redeploys.
+### Safety rules (always on in Autopilot)
+An application is submitted only if: the match is above your threshold, every required field was filled, no CAPTCHA is present, and the daily cap isn't reached. After submitting, it is marked **Applied** only if the site shows a confirmation; otherwise **Failed**. Anything else is **Skipped** with a reason in Notes, for you to do by hand. Start with a daily cap of 5 and review the Jobs page for a few days.
 
-## 15. Troubleshooting
+### Optional: apply to career pages while your PC is off
+`.github/workflows/cloud_apply.yml` runs the same apply task on GitHub's free cloud runners every 6 hours for **company career pages only** (Naukri/Indeed block cloud servers). In your GitHub repo: Settings -> Secrets and variables -> Actions -> add `JOBPILOT_URL` and `JOBPILOT_TOKEN`. It obeys the same Autopilot switch, limits and rules. Free minutes are limited and the server may take a minute to wake.
+
+### What "fully automatic" can and cannot do
+It cannot answer custom questions, solve CAPTCHAs, or log in for you, and it cannot work while your computer is off (except the career-page workflow above). Expect it to complete a good share of simple career-page and Naukri applications and to leave the rest for you.
+
+## Daily routine
+- **With Autopilot:** glance at your notifications, then check **Jobs** for Skipped/Failed items to finish by hand (2 minutes).
+- **Without:** open Jobs, skim tailored resumes, press **Apply to queued jobs**, approve each form.
+
+## Data, privacy and admin
+- Each user's files live in their own folder; API keys and passwords you enter are stored encrypted. Keep your worker token private; regenerate it in Settings if exposed (then update `worker/config.json`).
+- With Google Drive storage, files sync to a **JobPilot** folder in the owner's Drive. Drive copies are not encrypted except keys.
+- **Owner:** share the app address and `INVITE_CODE` (Render -> Environment) to add users; set `REGISTRATION=closed` to stop sign-ups; never change `SECRET_KEY`; logs are in Render -> Logs.
+
+## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Site takes a minute to load | Render free tier was asleep. Add the uptime monitor (INSTALL.md step 3). |
-| Settings or jobs vanished after a restart | Storage is `local`. Set `STORAGE=gdrive` (INSTALL.md step 4). |
-| Google "access denied" / "unverified" | Add your Gmail as a test user, or publish the app; click Advanced → Go to JobPilot. |
-| No jobs found | Use broader keywords, lower the minimum match, confirm Adzuna keys, remove strict locations, check Overview → Last search. |
-| Tailoring skipped | Read the Notes column: missing key, wrong model name, or free limit reached. Lower "Max new jobs per run" or switch provider. |
-| "No notification channel is configured" | Fill every required field for Telegram or email (6.3). |
-| Local worker box says agent not running | Start `start_agent`; use Chrome/Edge/Firefox; allow local network access when asked; make sure the address in `worker/config.json` matches your site exactly, with no trailing path. |
-| Agent says bad token / 401 | Copy the current token from Settings into `worker/config.json`. |
-| Buttons are greyed out | A task is running, or the agent is offline. |
-| Apply says "Not confirmed" on Naukri | Naukri asked extra questions or changed its page. Apply by hand. |
-| "Resume upload field not found" | Naukri changed its layout; the selector in `worker/local_worker.py` needs updating. |
-| Task fails with a login message | Press the button once manually and log in to Naukri in the window. |
-| Forgot password | Not self-service: the owner must delete your row in `users.csv` so you can sign up again (your data folder is kept only if you reuse the same account, so export your CSV first). |
+| Site takes a minute to load | Free server was asleep. Add the uptime monitor (INSTALL.md step 3); a running agent also keeps it awake |
+| Settings/jobs vanished | Set up Google Drive storage |
+| No pop-up appears | Hard-refresh (Ctrl+Shift+R) so the new page scripts load |
+| No jobs found | Broaden keywords, lower minimum match, remove strict locations, check Dashboard -> last search |
+| Tailoring skipped | Read Notes on the Jobs page; see "If tailoring isn't working" |
+| No Telegram messages | Press Start in your bot, then **Find my Telegram chat ID**; check the storage banner |
+| Dashboard says agent not connected | Start `start_agent`; check the address in `worker/config.json`; use Chrome/Edge/Firefox; allow local network access |
+| Agent: bad token / 401 | Copy the current token from Settings into `worker/config.json` |
+| Autopilot isn't applying | Is it ON? Is the agent online? Is today's cap reached? Are there "To apply" jobs above your minimum match? |
+| Apply "Not confirmed" | The site asked extra questions or changed; apply manually |
+| Forgot password | Not self-service: the owner removes your row in `users.csv`; export your CSV first |
 
-## 16. Responsible use
-Automating Naukri, Indeed or LinkedIn may violate their terms and can lead to restrictions. Use the agent at your own risk, keep volumes low, review forms before submitting, and never share your token. JobPilot never invents experience on purpose; always check tailored resumes for accuracy.
+## Responsible use
+Automating Naukri, Indeed or LinkedIn may violate their terms and can lead to restrictions; LinkedIn automation is not supported. Keep volumes low, review results, and never share your token. Every application goes out under your name: check tailored resumes for accuracy.

@@ -6,5 +6,5 @@ browser_profile/
 worker/config.json
 worker/.venv/
 .venv/
-client_secret.json
 env/
+env

@@ -23,3 +23,10 @@ textarea{min-height:70px;font-family:inherit}input:focus,textarea:focus,select:f
 .auth{max-width:320px;margin:48px auto}.auth .box{padding:16px;background:var(--bg2)}.auth h1{text-align:center;border:0;font-weight:300}
 .md h1,.md h2,.md h3{border-bottom:1px solid var(--bd);padding-bottom:.3em;margin:24px 0 16px}.md pre{background:var(--bg2);padding:16px;border-radius:6px;overflow:auto}.md code{background:var(--bg2);padding:2px 5px;border-radius:4px}.md table{margin:12px 0}.md td,.md th{border:1px solid var(--bd)}
 .muted{color:var(--mut)}.tok{word-break:break-all}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
+.toast{padding:12px 16px;border-radius:6px;border:1px solid var(--bd);background:var(--bg2);box-shadow:0 8px 24px rgba(1,4,9,.35);cursor:pointer;animation:tin .2s ease-out}
+.toast.ok{border-left:4px solid var(--grnbg)}.toast.error{border-left:4px solid var(--red)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sub,.muted{color:var(--mut)}.btn.sm{padding:1px 10px;font-size:12px;margin-top:4px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.check{list-style:none;margin:0;padding:0}.check li{padding:4px 0}.check li span{display:inline-block;width:20px;color:var(--mut)}.check li.done span{color:var(--grn)}.check li.done a{color:var(--mut);text-decoration:line-through}
+.lbl.To-apply,.lbl.Applying{color:var(--link);border-color:var(--link)}details{margin:12px 0}summary{cursor:pointer;font-weight:600}

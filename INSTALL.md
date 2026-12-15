@@ -34,15 +34,18 @@ Render's free disk is wiped on every restart, redeploy or spin-down. Use Drive:
 6. Render → Environment: `STORAGE=gdrive`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`. Redeploy.
 A **JobPilot** folder appears in your Drive after the first save.
 
-## 5. Get a free LLM key
-Pick one (model names and limits change; check the provider's page if a call fails):
-- **Google Gemini** (default): aistudio.google.com/apikey. Free tier, no card. Some models allow only a few requests per day, so keep "Max new jobs per run" small (5-10).
-- **Groq**: console.groq.com → API keys. Free tier with rate limits.
-- **OpenRouter**: openrouter.ai/keys. Free models only (low daily request cap).
-- **Ollama**: fully free but only works when JobPilot itself runs on your computer.
+## 5. Get a free AI key (Groq, recommended)
+1. console.groq.com → sign up (no card) → **API Keys → Create API Key** → copy the `gsk_...` key (shown once).
+2. In JobPilot: **Settings → AI model** → provider **Groq (free tier)**, model `llama-3.3-70b-versatile`, paste the key, press **Save & test AI model**. A pop-up confirms it works or gives the exact error.
 
-## 6. Configure in the web app
-Sign in → **Settings**: choose the provider, paste the key, save. Add a notification channel (Telegram or email) and press **Save and send test notification**. Then **Preferences**: upload your resume and fill in titles, locations, mode, minimum LPA and your form details. Details for every field are in the User manual (the in-app tab).
+Other options: Google Gemini (aistudio.google.com/apikey), OpenRouter free models, or Ollama (only if the app runs on your PC).
+**xAI Grok** (console.x.ai) has no permanent free tier, only promotional credits; choose "xAI Grok" in the dropdown and a current model name from docs.x.ai if you want it. Free tiers have rate limits; JobPilot retries automatically, but keep "Max new jobs per search" at 5-10.
+
+## 6. Connect Telegram, then the rest of Settings
+1. In Telegram message **@BotFather** → `/newbot` → copy the token.
+2. **Open your bot and press Start** (it cannot message you before this).
+3. JobPilot → **Settings → Notifications**: paste the token → **Find my Telegram chat ID** → **Save & send test notification**.
+Then **Resume & Profile** (upload resume, your details) and **Job Search** (titles, locations). Full field guide: the Help tab.
 
 ## 7. Install the local agent (one time, on your computer)
 This is what makes the dashboard buttons work.
@@ -52,7 +55,7 @@ This is what makes the dashboard buttons work.
 
 The first run creates a virtual environment, installs Playwright and Chromium, then asks for:
 - your JobPilot address (`https://<your-service>.onrender.com`)
-- your worker token (JobPilot → **Settings → Local worker token**, at the bottom of the page)
+- your worker token (JobPilot → **Settings → 4. Local agent token**, at the bottom)
 
 These are saved to `worker/config.json` on your computer, so you never need `export`. Leave the window open. On the dashboard the **Local worker** box should say "Agent online and idle".
 
@@ -63,11 +66,17 @@ These are saved to `worker/config.json` on your computer, so you never need `exp
 
 **Browser notes:** use Chrome, Edge or Firefox. Safari blocks the page from reaching your computer. Recent Chrome versions ask whether the site may "access devices on your local network"; choose **Allow**.
 
+## 7b. Turn on Autopilot
+In JobPilot → **Autopilot**: tick **Turn Autopilot ON**, start with *max 5 applications per day* and *minimum match 60*, and save. The agent (step 7) then collects jobs, applies and refreshes Naukri on its own. Keep the agent computer on; check the Jobs page for Skipped/Failed items.
+
+**Optional, PC-off career-page applying:** in your GitHub repo add secrets `JOBPILOT_URL` and `JOBPILOT_TOKEN` (Settings → Secrets and variables → Actions). `.github/workflows/cloud_apply.yml` then applies to company career pages every 6 hours. Naukri/Indeed stay on your PC.
+
 ## 8. First run checklist
-1. Dashboard → **Run search now**; wait a minute; open **Applications**.
-2. **Find Naukri jobs**: a browser window opens; log in to Naukri once; later runs reuse the session.
-3. **Apply to Ready jobs**: review each form in the browser window and click **Submit** or **Skip** on the blue banner.
-4. **Refresh Naukri profile** once to confirm it works.
+1. Dashboard → **Search jobs now**; wait a minute; open **Jobs**.
+2. **Collect jobs from Naukri/Indeed**: a browser window opens; log in to Naukri once; later runs reuse the session.
+3. **Apply to queued jobs**: review each form in the browser window and click **Submit** or **Skip** on the blue banner.
+4. Click **Test browser sites** first. It prints a DIAGNOSIS line telling you if Naukri blocks the browser or if you need to log in. Install Google Chrome if you can; the worker uses it automatically.
+5. **Refresh Naukri profile** once to confirm it works.
 
 ## Environment variables
 | Name | Purpose |

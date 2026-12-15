@@ -1,19 +1,22 @@
 {% extends "base.html" %}{% block body %}
-<h1>Overview</h1>
-{% if not has_resume or not prefs.roles %}<div class="flash error">Finish setup: <a href="/preferences">add job keywords and upload your resume</a> so searches can start.</div>{% endif %}
-<div class="grid"><div class="stat"><b>{{ total }}</b><span>Total tracked</span></div>
-{% for s in ['Ready','Applied','Interview','Offer','Rejected','Failed'] %}<div class="stat"><b>{{ counts.get(s,0) }}</b><span>{{ s }}</span></div>{% endfor %}</div>
-<div class="box"><h2>Activity, last 14 days</h2><div class="bars">{% for d,n,h in bars %}<div title="{{n}} jobs"><i style="height:{{h}}%"></i>{{d}}</div>{% endfor %}</div></div>
-<div class="box"><h2>Automation</h2><div class="pad">
-<p>Last search: <b>{{ prefs.last_run or 'never' }}</b> (UTC){% if running %} &middot; running now{% endif %}<br>
-Local worker last seen: <b>{{ prefs.last_worker_seen or 'never' }}</b><br>Naukri profile last refreshed: <b>{{ prefs.last_naukri_refresh or 'never' }}</b></p>
-<form method="post" action="/run"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn pri" {{ 'disabled' if running }}>Run search now</button></form></div></div>
-<div class="box" id="agent" data-token="{{ token }}" data-port="8765"><h2>Local worker (runs on your computer)</h2><div class="pad">
+<h1>Dashboard</h1>
+{% if ephemeral %}<div class="flash error"><b>Your data will be erased when this server restarts.</b> Turn on Google Drive storage so nothing is lost: <a href="/help#set-up-permanent-storage-google-drive">setup steps</a>.</div>{% endif %}
+{% if not setup_done %}<div class="box"><h2>Get started</h2><div class="pad"><ul class="check">
+{% for t,ok,l in checks %}<li class="{{ 'done' if ok }}"><span>{{ '✓' if ok else '○' }}</span> <a href="{{l}}">{{t}}</a></li>{% endfor %}</ul></div></div>{% endif %}
+<div class="grid"><div class="stat"><b>{{ total }}</b><span>Total jobs</span></div>
+{% for s in ['To apply','Applied','Interview','Offer','Rejected','Failed'] %}<div class="stat"><b>{{ counts.get(s,0) }}</b><span>{{ s }}</span></div>{% endfor %}</div>
+<div class="box"><h2>Autopilot</h2><div class="pad"><p>Status: <b>{{ 'ON' if p.autopilot.enabled else 'OFF' }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b> &middot; Local agent: <b>{{ 'online' if agent_on else 'not connected' }}</b> (last seen {{ p.last_worker_seen or 'never' }} UTC)<br>
+Last job search: <b>{{ p.last_run or 'never' }}</b> UTC &middot; Naukri profile refreshed: <b>{{ p.last_naukri_refresh or 'never' }}</b></p><p><a class="btn" href="/autopilot">Autopilot settings</a></p></div></div>
+<div class="box"><h2>Do something now</h2><div class="pad"><form method="post" action="/run" data-ajax style="display:inline"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn pri" {{ 'disabled' if running }}>Search jobs now</button></form>
+{% if pending %}<form method="post" action="/jobs/tailor-all" data-ajax style="display:inline"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn">Tailor {{ pending }} pending resume{{ 's' if pending>1 }}</button></form>{% endif %}</div></div>
+<div class="box" id="agent" data-token="{{ token }}" data-port="8765"><h2>Local agent (browser automation on your computer)</h2><div class="pad">
 <p id="agent-status" class="muted">Checking for the agent...</p>
-<p><button class="btn" data-run="discover" disabled>Find Naukri jobs</button> <button class="btn pri" data-run="apply" disabled>Apply to Ready jobs</button> <button class="btn" data-run="refresh" disabled>Refresh Naukri profile</button></p>
+<p><button class="btn" data-run="discover" disabled>Collect jobs from Naukri/Indeed</button> <button class="btn pri" data-run="apply" disabled>Apply to queued jobs</button> <button class="btn" data-run="refresh" disabled>Refresh Naukri profile</button> <button class="btn" data-run="diagnose" disabled>Test browser sites</button></p>
 <div class="chk"><label><input type="checkbox" id="auto"> Submit without asking me (risky)</label></div>
 <pre id="agent-log" class="mono muted" style="white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
-<small>The agent must be running on your computer. See User manual, section "Local agent".</small></div></div>
+<small>With Autopilot ON the agent does all this by itself. See Help &rarr; Local agent.</small></div></div>
+<div class="box"><h2>Activity, last 14 days</h2><div class="bars">{% for d,n,h in bars %}<div title="{{n}} jobs"><i style="height:{{h}}%"></i>{{d}}</div>{% endfor %}</div></div>
 <div class="box"><h2>Latest jobs</h2><div class="tw"><table><tr><th>Role</th><th>Company</th><th>Match</th><th>Status</th></tr>
-{% for a in apps %}<tr><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a></td><td>{{a.company}}</td><td>{{a.match}}%</td><td><span class="lbl {{a.status}}">{{a.status}}</span></td></tr>
-{% else %}<tr><td colspan="4" class="muted">No jobs yet. Choose "Run search now" once your preferences are saved.</td></tr>{% endfor %}</table></div></div><script src="{{ url_for('static', filename='agent.js') }}"></script>{% endblock %}
+{% for a in apps %}<tr><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a></td><td>{{a.company}}</td><td>{{a.match}}%</td><td><span class="lbl {{a.status|slug}}">{{a.status}}</span></td></tr>
+{% else %}<tr><td colspan="4" class="muted">No jobs yet. Add job titles in Job Search, then choose "Search jobs now".</td></tr>{% endfor %}</table></div></div>
+<script src="{{ url_for('static', filename='agent.js') }}"></script>{% endblock %}

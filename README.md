@@ -11,7 +11,7 @@ A free, self-hostable, multi-user job-search assistant. Upload your resume once,
  │ Job search: Remotive, Adzuna,  │  token auth  │   ▲ called by dashboard     │
  │   Greenhouse + Lever boards    │              │   │ buttons in your browser │
  │ LLM resume tailoring           │              │ local_worker.py (Playwright)│
- │ CSV database per user          │              │  • apply to Ready jobs      │
+ │ CSV database per user          │              │  • apply to queued jobs      │
  │ Telegram / email alerts        │              │  • refresh Naukri profile   │
  │ Scheduler + keep-alive ping    │              │  • discover Naukri jobs     │
  └──────────────┬─────────────────┘              └─────────────────────────────┘
@@ -27,21 +27,24 @@ Why two parts: Render's free tier has limited memory, no persistent disk, and it
 | Hosting | Render free web service | 750 hrs/month, sleeps after 15 min idle, disk wiped on restart |
 | Code | GitHub (private repos are free) | none |
 | Persistent data | Google Drive (15 GB) via Google Cloud OAuth | one-time setup |
-| LLM | Google Gemini free tier, Groq, OpenRouter free models, or local Ollama | rate limits; see below |
+| AI model | **Groq free tier** (default), Google Gemini, OpenRouter free models, or local Ollama. xAI Grok is credits-based, not free | rate limits |
 | Jobs | Remotive, Greenhouse, Lever public APIs; Adzuna free key | fair-use limits |
 | Alerts | Telegram bot, Gmail SMTP | none |
 | Keep awake | Self-ping + a free uptime monitor (UptimeRobot or cron-job.org) | check their current free limits |
 | Browser automation | Playwright (open source) | runs on your PC |
 
-Anthropic and OpenAI are supported but are **paid**, so they are not the default.
+Anthropic, OpenAI and xAI Grok are supported but are **paid or credit-based**, so they are not the default.
 
 ## Features
 
-- GitHub-style dashboard: stats, 14-day activity, searchable application table, CSV export, built-in manual
+- **Autopilot:** searches, tailors resumes and applies on a schedule with no clicking, with safety rules (match threshold, daily cap, skip on CAPTCHA/unanswered questions, confirm-before-Applied)
+- GitHub-style UI: Dashboard, Jobs, Job Search, Resume & Profile, Autopilot, Settings, Help; in-place pop-up messages; setup checklist
 - Multi-user: separate data per user, invite-only sign-up, hashed passwords, CSRF protection, login throttling, encrypted API keys
 - Per-job tailored resume (.docx) and cover note. The prompt forbids inventing experience.
-- Dashboard buttons for the local worker, with live log and in-browser Submit/Skip review banners
-- Automatic daily Naukri profile refresh and periodic Naukri discovery (while the agent runs)
+- Sources: Remotive, RemoteOK, Adzuna, Greenhouse, Lever, Ashby, Workable, plus Naukri and Indeed through the local agent
+- Local agent: dashboard buttons or fully automatic; live log; in-browser Submit/Skip banners; diagnostics
+- Optional GitHub Actions workflow applies to career pages while your PC is off
+- Clear error messages for the AI model and Telegram, with one-click tests and Telegram chat-ID detection
 - Storage: local disk or Google Drive mirror
 
 ## Quick start (local test)
@@ -58,7 +61,8 @@ Full deployment: **[INSTALL.md](INSTALL.md)**. Operating manual: **[USER_GUIDE.m
 
 - Naukri and Indeed have no public API, and their terms restrict automation. Automated applying and refreshing can get an account flagged. Use sparingly, at your own risk.
 - Third-party page layouts change; worker selectors may need updating.
-- Forms with CAPTCHAs, login walls or custom questions can't be completed automatically.
+- Forms with CAPTCHAs, login walls or custom questions can't be completed automatically; Autopilot skips them and tells you.
+- Autopilot needs the local agent on a computer that stays on (except the optional career-page workflow). Indeed and LinkedIn applications are not automated.
 - Free LLM tiers have daily and per-minute limits and some may use your prompts to improve their products. Your resume is personal data; read each provider's terms.
 - CSV storage suits individuals and small groups.
 
@@ -69,6 +73,7 @@ app.py              Flask app, routes, scheduler
 core/               store (CSV, crypto, Drive) · jobs · llm · resume · pipeline · notify
 templates/ static/  GitHub-style UI
 worker/             agent.py · local_worker.py · config.py · start_agent.bat/.sh
+.github/workflows/  optional cloud career-page applying
 scripts/            Google Drive token helper
 render.yaml         Render blueprint
 ```
