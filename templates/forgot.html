@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}<div class="auth"><h1>Reset your password</h1>
+<form method="post" class="box"><input type="hidden" name="csrf" value="{{ csrf() }}">
+<label>Your account email<small>We will send a link that works for 1 hour.</small></label><input type="email" name="email" required autofocus>
+<p><button class="btn pri" style="width:100%">Send reset link</button></p></form>
+{% if not mail %}<p class="muted">Server email is not set up. If you saved Telegram notifications in Settings, the link goes there; otherwise ask the site owner for a link.</p>{% endif %}
+<p class="muted" style="text-align:center"><a href="/login">Back to sign in</a></p></div>{% endblock %}

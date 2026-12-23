@@ -1,4 +1,4 @@
-import logging, os, re, secrets, threading, time
+import json, logging, os, re, secrets, threading, time
 from collections import Counter
 from datetime import datetime, timedelta
 from functools import wraps
@@ -11,12 +11,17 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, r
 
 if not os.getenv("SECRET_KEY"):
     raise SystemExit("SECRET_KEY env var is required (any long random string).")
-from core import jobs as J, llm, notify, pipeline, store
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from werkzeug.middleware.proxy_fix import ProxyFix
+from core import config, jobs as J, latex, llm, notify, pipeline, serverworker, store
 
 logging.basicConfig(level=logging.INFO)
 ROOT = Path(__file__).parent
 BROWSER_SITES = ("naukri.com", "indeed.", "linkedin.com")
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)   # correct https links and client IPs behind Render's proxy
+if str(config.get('latex_remote', False)).lower() in ('1', 'true'): os.environ['LATEX_REMOTE'] = '1'
+MODE = config.worker_mode()   # 'agent' (local program) or 'server' (browser runs on this server)
 app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], MAX_CONTENT_LENGTH=5 * 1024 * 1024,
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")), PERMANENT_SESSION_LIFETIME=timedelta(days=14))
@@ -67,11 +72,13 @@ def api_auth(f):
     return w
 
 _attempts = {}
-def throttled():
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr).split(",")[0]
-    n, t = _attempts.get(ip, (0, time.time()))
+def throttled(bucket="login", limit=10):
+    key = (bucket, request.remote_addr)
+    n, t = _attempts.get(key, (0, time.time()))
     if time.time() - t > 600: n, t = 0, time.time()
-    _attempts[ip] = (n + 1, t); return n >= 10
+    _attempts[key] = (n + 1, t); return n >= limit
+
+def slug_name(t): return re.sub(r"[^A-Za-z0-9]+", "-", t or "")[:30].strip("-") or "job"
 
 def lines(name): return [x.strip() for x in request.form.get(name, "").replace(",", "\n").splitlines() if x.strip()]
 
@@ -108,6 +115,63 @@ def login():
 @app.route("/logout", methods=["POST"])
 def logout(): session.clear(); return redirect(url_for("login"))
 
+# ---------- password reset ----------
+def _ser(): return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="pw-reset")
+def reset_token(u): return _ser().dumps({"uid": u["id"], "h": u["pw_hash"][-12:]})   # tied to current hash: unusable after one reset
+
+def user_from_token(tok):
+    try: d = _ser().loads(tok, max_age=3600)
+    except (BadSignature, SignatureExpired): return None
+    u = store.user_by(id=d["uid"]); return u if u and u["pw_hash"][-12:] == d["h"] else None
+
+def send_reset(u, link):
+    body = f"Hi,\n\nSomeone (hopefully you) asked to reset your JobPilot password.\nOpen this link within 1 hour to choose a new one:\n\n{link}\n\nIf this wasn't you, ignore this message; your password stays the same."
+    ok, _ = notify.send_mail(u["email"], "Reset your JobPilot password", body)
+    if not ok: notify.send(u["id"], "Reset your JobPilot password", body)   # fallback: the user's own Telegram/email settings
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if request.method == "POST":
+        if throttled("forgot", 5): flash("Too many requests. Try again in 10 minutes.", "error")
+        else:
+            u = store.user_by(email=request.form.get("email", "").strip().lower())
+            if u:
+                link = url_for("reset", token=reset_token(u), _external=True)
+                threading.Thread(target=send_reset, args=(u, link), daemon=True).start()   # thread: same response time either way
+            flash("If that email is registered, a reset link is on its way (valid for 1 hour). Check spam, or ask the site owner for a link.", "ok")
+            return redirect(url_for("login"))
+    return render_template("forgot.html", mail=notify.mail_configured())
+
+@app.route("/reset/<token>", methods=["GET", "POST"])
+def reset(token):
+    u = user_from_token(token)
+    if not u: flash("That reset link is invalid or has expired. Request a new one.", "error"); return redirect(url_for("forgot"))
+    if request.method == "POST":
+        pw = request.form.get("password", "")
+        if len(pw) < 10: flash("Use a password of 10+ characters.", "error")
+        elif pw != request.form.get("confirm", ""): flash("The two passwords don't match.", "error")
+        else: store.set_password(u["id"], pw); flash("Password changed. Sign in with your new password.", "ok"); return redirect(url_for("login"))
+    return render_template("reset.html", email=u["email"])
+
+@app.route("/settings/password", methods=["POST"])
+@login_required
+def change_password():
+    f = request.form
+    if not store.verify(g.user["email"], f.get("current", "")): return done("Current password is incorrect.", "error", to=url_for("settings"))
+    if len(f.get("new", "")) < 10: return done("New password must be 10+ characters.", "error", to=url_for("settings"))
+    if f["new"] != f.get("confirm", ""): return done("The new passwords don't match.", "error", to=url_for("settings"))
+    store.set_password(g.user["id"], f["new"]); return done("Password changed.", to=url_for("settings"))
+
+@app.route("/admin", methods=["GET", "POST"])
+@login_required
+def admin():
+    if g.user["role"] != "admin": abort(403)
+    link = None
+    if request.method == "POST":
+        u = store.user_by(id=request.form.get("uid", ""))
+        if u: link = url_for("reset", token=reset_token(u), _external=True); flash(f"Reset link for {u['email']} created (valid 1 hour). Send it to them privately.", "ok")
+    return render_template("admin.html", users=store.users(), link=link, mail=notify.mail_configured())
+
 # ---------- dashboard ----------
 def notify_ready(p, uid):
     n = p["notify"]; return bool((store.has_secret(uid, "telegram_token") and n["telegram_chat"]) or (n["smtp_host"] and n["email_to"] and store.has_secret(uid, "smtp_pass")))
@@ -124,11 +188,11 @@ def dashboard():
     per = Counter(a["date"] for a in apps); mx = max([per[d] for d in days] + [1])
     checks = [("Upload your resume", bool(store.base_resume(uid)), "/profile"), ("Add job titles to search for", bool(p["roles"]), "/search"),
               ("Connect an AI model", store.has_secret(uid, "llm_key") or llm.is_local(p["llm"]), "/settings"),
-              ("Set up notifications", notify_ready(p, uid), "/settings"), ("Start the local agent on your computer", agent_online(p), "/help#local-agent")]
+              ("Set up notifications", notify_ready(p, uid), "/settings"), (("Server worker is ready", serverworker.ready()[0], "/help#server-worker-no-local-program") if MODE == "server" else ("Start the local agent on your computer", agent_online(p), "/help#local-agent"))]
     pending = sum(1 for a in apps if a["status"] == "To apply" and not a["resume_file"])
     return render_template("dashboard.html", apps=apps[::-1][:8], counts=c, total=len(apps), p=p, running=uid in pipeline.RUNNING,
                            bars=[(d[5:], per[d], int(per[d] / mx * 100)) for d in days], checks=checks, setup_done=all(x[1] for x in checks),
-                           token=g.user["api_token"], pending=pending, today=store.applied_today(uid), agent_on=agent_online(p),
+                           token=g.user["api_token"], pending=pending, today=store.applied_today(uid), agent_on=agent_online(p), mode=MODE,
                            ephemeral=bool(os.getenv("RENDER")) and os.getenv("STORAGE", "local") == "local")
 
 @app.route("/run", methods=["POST"])
@@ -185,7 +249,10 @@ def export_csv():
 def resume_file(aid):
     a = store.get_app(g.user["id"], aid)
     if not a or not a["resume_file"]: abort(404)
-    return send_file(store.udir(g.user["id"]) / a["resume_file"], as_attachment=True, download_name=f"resume-{a['company']}-{aid}.docx")
+    f = store.udir(g.user["id"]) / a["resume_file"]
+    if request.args.get("fmt") == "tex": f = f.with_suffix(".tex")
+    if not f.exists(): abort(404)
+    return send_file(f, as_attachment=True, download_name=f"resume-{slug_name(a['company'])}-{aid}{f.suffix}")
 
 # ---------- job search / profile / autopilot ----------
 @app.route("/search", methods=["GET", "POST"])
@@ -213,9 +280,37 @@ def profile():
         if up and up.filename:
             try: store.save_resume(uid, up)
             except ValueError as e: return done(str(e), "error", to=url_for("profile"))
+        if "remove_template" in request.form: store.delete_template(uid)
+        else:
+            tf = request.files.get("latex_file"); text = (tf.read().decode("utf-8", "ignore") if tf and tf.filename else request.form.get("latex_template", "")).strip()
+            if text and text != store.get_template(uid).strip():
+                try: latex.check_template(text)
+                except ValueError as e: return done(f"LaTeX template not saved: {e}", "error", to=url_for("profile"))
+                store.save_template(uid, text + "\n")
         return done("Profile saved.", to=url_for("profile"))
     bp = store.base_resume(uid); n = len(pipeline.base_text(uid)) if bp else 0
-    return render_template("profile.html", p=p, resume=bp, chars=n)
+    return render_template("profile.html", p=p, resume=bp, chars=n, template=store.get_template(uid), compiler=latex.compiler(),
+                           preview=(store.udir(uid) / "template_preview.pdf").exists())
+
+@app.route("/profile/test-latex", methods=["POST"])
+@login_required
+def test_latex():
+    uid = g.user["id"]; tpl = request.form.get("latex_template", "").strip() or store.get_template(uid)
+    if not tpl: return done("Paste or upload your LaTeX template first.", "error")
+    try:
+        latex.check_template(tpl); ok, pdf, msg = latex.compile_pdf(latex.normalize(tpl))
+    except ValueError as e: return done(str(e), "error")
+    if msg == "no-compiler":
+        return done("This server has no LaTeX compiler, so PDFs cannot be made here. Your .tex files are still created; compile them free on overleaf.com, "
+                    "or deploy with the Docker option (INSTALL.md).", "error")
+    if not ok: return done("Your template does not compile: " + msg[:300], "error")
+    (store.udir(uid) / "template_preview.pdf").write_bytes(pdf)
+    return done("Template compiles. Use 'Download preview PDF' to check how it looks.", reload=True)
+
+@app.route("/profile/template-preview.pdf")
+@login_required
+def template_preview():
+    f = store.udir(g.user["id"]) / "template_preview.pdf"; return send_file(f) if f.exists() else abort(404)
 
 @app.route("/autopilot", methods=["GET", "POST"])
 @login_required
@@ -226,10 +321,23 @@ def autopilot():
             "max_per_day": max(1, min(50, int(f.get("max_per_day") or 10))), "discover_hours": max(1, int(f.get("discover_hours") or 6)),
             "apply_hours": max(1, int(f.get("apply_hours") or 4)), "refresh_naukri": "refresh_naukri" in f}
         store.save_prefs(uid, p); return done("Autopilot " + ("ON" if p["autopilot"]["enabled"] else "OFF") + ". Settings saved.", to=url_for("autopilot"))
-    return render_template("autopilot.html", p=p, today=store.applied_today(uid), agent_on=agent_online(p), token=g.user["api_token"])
+    return render_template("autopilot.html", p=p, today=store.applied_today(uid), agent_on=agent_online(p), mode=MODE)
+
+# ---------- server worker (worker_mode = server) ----------
+@app.route("/worker/status")
+@login_required
+def worker_status(): return jsonify(serverworker.status(g.user["id"])) if MODE == "server" else (jsonify(error="Server worker mode is off"), 404)
+
+@app.route("/worker/run", methods=["POST"])
+@login_required
+def worker_run():
+    cmd = request.form.get("cmd")
+    if MODE != "server" or cmd not in ("apply", "refresh", "discover", "diagnose"): return jsonify(error="not available"), 400
+    ok, why = serverworker.run(g.user["id"], cmd, auto=(cmd == "apply"), extra=["--limit", "5"] if cmd == "apply" else ())
+    return jsonify(started=ok, error=why)
 
 # ---------- settings ----------
-SECRETS = {"llm_key": "AI API key", "telegram_token": "Telegram bot token", "smtp_pass": "SMTP password", "adzuna_id": "Adzuna app id", "adzuna_key": "Adzuna app key"}
+SECRETS = {"llm_key": "AI API key", "telegram_token": "Telegram bot token", "smtp_pass": "SMTP password", "adzuna_id": "Adzuna app id", "adzuna_key": "Adzuna app key", "naukri_cookies": "Naukri login cookies"}
 
 def apply_settings_form(uid):
     f = request.form; p = store.load_prefs(uid)
@@ -240,6 +348,7 @@ def apply_settings_form(uid):
                        smtp_user=f.get("smtp_user", "").strip(), smtp_port=int(f.get("smtp_port") or 587))
     store.save_prefs(uid, p)
     for k in SECRETS:
+        if k == "naukri_cookies": continue
         if f.get(k, "").strip(): store.set_secret(uid, k, "".join(f[k].split()))   # strip stray spaces/newlines from pasted keys
     return p
 
@@ -250,6 +359,13 @@ def settings():
     if request.method == "POST":
         p = apply_settings_form(uid)
         if "rotate" in request.form: store.rotate_token(uid)
+        raw = request.form.get("naukri_cookies", "").strip()
+        if raw:
+            try:
+                data = json.loads(raw); assert isinstance(data, list) and len(raw) < 60000 and all("name" in c and "domain" in c for c in data)
+                store.set_secret(uid, "naukri_cookies", raw)
+            except Exception: return done("The cookies must be the JSON list exported by Cookie-Editor (each item needs name and domain). Nothing saved for cookies.", "error", to=url_for("settings"))
+        if "clear_cookies" in request.form: store.set_secret(uid, "naukri_cookies", "")
         if p["notify"]["telegram_chat"] and not notify.valid_chat(p["notify"]["telegram_chat"]):
             return done("Saved, but the Telegram chat ID looks wrong. It should be a number like 123456789. Use 'Find my Telegram chat ID'.", "error", to=url_for("settings"))
         return done("Settings saved.", to=url_for("settings"))
@@ -324,6 +440,7 @@ def api_resume(aid):
     uid = g.user["id"]
     if aid == "base": p = store.base_resume(uid); return send_file(p) if p else abort(404)
     a = store.get_app(uid, aid); f = (store.udir(uid) / a["resume_file"]) if a and a["resume_file"] else store.base_resume(uid)
+    if f and f.suffix == ".tex": f = store.base_resume(uid)   # sites can't take .tex; fall back to the original resume
     return send_file(f) if f and f.exists() else abort(404)
 
 @app.route("/api/result", methods=["POST"])
@@ -364,6 +481,7 @@ def tick():
             for a in store.list_apps(uid):   # release jobs claimed by a worker that never reported back
                 if a["status"] == "Applying" and a["notes"].startswith("claimed:") and now - datetime.fromisoformat(a["notes"][8:]) > timedelta(hours=2):
                     store.update_app(uid, a["id"], status="To apply", notes="Released after 2h without a result")
+            if MODE == "server": serverworker.autopilot_step(uid)
             last = datetime.fromisoformat(p["last_run"]) if p["last_run"] else datetime.min
             if p["auto_run"] and p["roles"] and now - last >= timedelta(hours=p["interval_hours"]): pipeline.run_for_user(uid)
             if p["autopilot"]["enabled"] and not p["offline_notified"] and p["last_worker_seen"] and now - datetime.fromisoformat(p["last_worker_seen"]) > timedelta(hours=36):
@@ -379,7 +497,7 @@ def keepalive():
 
 if os.getenv("DISABLE_SCHEDULER") != "1":
     sched = BackgroundScheduler(daemon=True)
-    sched.add_job(tick, "interval", minutes=15, next_run_time=datetime.utcnow() + timedelta(seconds=60))
+    sched.add_job(tick, "interval", minutes=10, next_run_time=datetime.utcnow() + timedelta(seconds=60))
     sched.add_job(keepalive, "interval", minutes=10)
     sched.start()
 

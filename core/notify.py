@@ -1,4 +1,4 @@
-import logging, re, smtplib
+import logging, os, re, smtplib
 from email.message import EmailMessage
 import requests
 from . import store
@@ -60,3 +60,18 @@ def telegram_detect(uid):
     return False, f"Bot @{me['result'].get('username')} is valid, but has no messages yet. Open it in Telegram, press Start (or send 'hi'), then try again."
 
 def valid_chat(c): return bool(re.fullmatch(r"-?\d{5,20}|@[A-Za-z0-9_]{5,}", c or ""))
+
+
+def mail_configured(): return bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_PASS"))
+
+def send_mail(to, subject, body):
+    """Server-wide mail (env SMTP_*), used for password resets. Returns (ok, message)."""
+    if not mail_configured(): return False, "Server email is not configured."
+    try:
+        m = EmailMessage(); m["Subject"] = subject; m["To"] = to
+        m["From"] = os.getenv("SMTP_FROM") or os.getenv("SMTP_USER") or to; m.set_content(body)
+        with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "587")), timeout=20) as s:
+            s.starttls(); s.login(os.getenv("SMTP_USER") or m["From"], os.environ["SMTP_PASS"]); s.send_message(m)
+        return True, "sent"
+    except Exception as e:
+        log.warning("send_mail failed: %s", type(e).__name__); return False, type(e).__name__

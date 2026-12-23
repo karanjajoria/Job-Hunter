@@ -1,0 +1,23 @@
+# Option B: Docker service with LaTeX + server-side browser worker.
+# Render: New -> Blueprint -> pick this repo, and set "Blueprint file path" to render.docker.yaml
+# (or create a Web Service manually with Language = Docker, plan = Free).
+services:
+  - type: web
+    name: jobpilot
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - {key: SECRET_KEY, generateValue: true}
+      - {key: REGISTRATION, value: invite}
+      - {key: INVITE_CODE, generateValue: true}
+      - {key: STORAGE, value: local}        # change to gdrive (INSTALL.md step 4)
+      - {key: WORKER_MODE, value: server}   # browser worker runs on this server; use "agent" to use the local program instead
+      - {key: GOOGLE_CLIENT_ID, sync: false}
+      - {key: GOOGLE_CLIENT_SECRET, sync: false}
+      - {key: GOOGLE_REFRESH_TOKEN, sync: false}
+      - {key: SMTP_HOST, sync: false}       # for "Forgot password" emails
+      - {key: SMTP_PORT, value: "587"}
+      - {key: SMTP_USER, sync: false}
+      - {key: SMTP_PASS, sync: false}
+      - {key: SMTP_FROM, sync: false}

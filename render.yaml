@@ -17,6 +17,16 @@ services:
         generateValue: true
       - key: STORAGE
         value: local            # change to gdrive to survive Render restarts (see INSTALL.md)
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

@@ -26,4 +26,13 @@
 <div><label>Adzuna App key {% if have.adzuna_key %}<small>Saved.</small>{% endif %}</label><input type="password" name="adzuna_key" autocomplete="off"></div></div></div></div>
 <div class="box"><h2>4. Local agent token</h2><div class="pad"><p>The agent asks for this once when you first start it.</p><p class="mono tok">{{ token }}</p>
 <label><input type="checkbox" name="rotate" style="width:auto"> Generate a new token when I save</label></div></div>
-<p class="muted">Data storage: <b>{{ storage }}</b></p><button class="btn pri">Save settings</button></form>{% endblock %}
+<div class="box"><h2>5. Browser session cookies (only for the server worker)</h2><div class="pad">
+<p class="muted">Needed only if you run the browser worker on the server (worker_mode: server). Install the free <b>Cookie-Editor</b> browser extension, log in to naukri.com, open the extension, choose <b>Export &rarr; JSON</b>, and paste it here. {% if have.naukri_cookies %}<b>Saved.</b>{% endif %} Treat it like a password.</p>
+<textarea name="naukri_cookies" placeholder="[ {&quot;name&quot;: ..., &quot;domain&quot;: &quot;.naukri.com&quot;, ...} ]" autocomplete="off"></textarea>
+{% if have.naukri_cookies %}<label style="font-weight:400"><input type="checkbox" name="clear_cookies" style="width:auto"> Delete saved cookies</label>{% endif %}</div></div>
+<p class="muted">Data storage: <b>{{ storage }}</b></p><button class="btn pri">Save settings</button></form>
+<form method="post" action="/settings/password" class="box" style="margin-top:16px"><input type="hidden" name="csrf" value="{{ csrf() }}"><h2>Change password</h2><div class="pad"><div class="row">
+<div><label>Current password</label><input type="password" name="current" autocomplete="current-password" required></div>
+<div><label>New password (10+ characters)</label><input type="password" name="new" autocomplete="new-password" required minlength="10"></div>
+<div><label>Confirm new password</label><input type="password" name="confirm" autocomplete="new-password" required minlength="10"></div></div>
+<p><button class="btn">Change password</button></p></div></form>{% endblock %}

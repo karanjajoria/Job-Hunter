@@ -1,0 +1,7 @@
+.git
+data/
+.env
+__pycache__/
+worker/browser_profile/
+worker/config.json
+.venv/

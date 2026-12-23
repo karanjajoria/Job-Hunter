@@ -3,7 +3,7 @@
 {% if g.user %}
 <div class="hdr"><a class="brand" href="/">JobPilot</a><span class="muted">/ {{ g.user.email }}</span><span class="sp"></span>
 <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf() }}"><button>Sign out</button></form></div>
-<nav class="tabs">{% for p,l in [('/','Dashboard'),('/jobs','Jobs'),('/search','Job Search'),('/profile','Resume & Profile'),('/autopilot','Autopilot'),('/settings','Settings'),('/help','Help')] %}<a href="{{p}}" class="{{ 'on' if request.path==p }}">{{l}}</a>{% endfor %}</nav>
+<nav class="tabs">{% for p,l in [('/','Dashboard'),('/jobs','Jobs'),('/search','Job Search'),('/profile','Resume & Profile'),('/autopilot','Autopilot'),('/settings','Settings'),('/help','Help')] + ([('/admin','Admin')] if g.user.role=='admin' else []) %}<a href="{{p}}" class="{{ 'on' if request.path==p }}">{{l}}</a>{% endfor %}</nav>
 {% endif %}
 <main>{% block body %}{% endblock %}</main>
 {% set msgs = get_flashed_messages(with_categories=true) %}

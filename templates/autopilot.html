@@ -2,9 +2,9 @@
 <h1>Autopilot</h1><p class="muted">Let JobPilot search, tailor resumes and apply for you, with no clicking.</p>
 <div class="box"><h2>How it works</h2><div class="pad"><ol>
 <li>The server searches job boards and company pages on a schedule and tailors a resume for each match.</li>
-<li>Your <b>local agent</b> (a small program on an always-on computer) checks in every 5 minutes, collects jobs from Naukri/Indeed, and applies to queued jobs in a browser.</li>
+<li>{% if mode=='server' %}The <b>server worker</b> runs a browser on this server{% else %}Your <b>local agent</b> (a small program on an always-on computer) checks in every 5 minutes{% endif %}, collects jobs from Naukri/Indeed, and applies to queued jobs in a browser.</li>
 <li>You get a Telegram or email message for every application, and the agent never goes above your daily limit.</li></ol>
-<p>Local agent: <b>{{ 'online' if agent_on else 'not connected' }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b>{% if not agent_on %}. <a href="/help#local-agent">How to start it</a>{% endif %}</p></div></div>
+<p>{{ 'Server worker' if mode=='server' else 'Local agent' }}: <b>{{ 'active' if agent_on else ('idle' if mode=='server' else 'not connected') }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b>{% if mode!='server' and not agent_on %}. <a href="/help#local-agent">How to start it</a>{% endif %}</p></div></div>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}">
 <div class="box"><h2>Settings</h2><div class="pad">
 <div class="chk"><label><input type="checkbox" name="enabled" {{ 'checked' if p.autopilot.enabled }}> <b>Turn Autopilot ON</b></label></div>

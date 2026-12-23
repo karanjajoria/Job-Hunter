@@ -6,6 +6,13 @@
 {% if chars < 300 %}<br><span style="color:var(--red)">Too little text could be read. This is usually a scanned or image-only PDF, and tailoring cannot work. Upload a DOCX or a PDF exported from Word/Google Docs.</span>{% else %}<span style="color:var(--grn)"> &#10003; readable</span>{% endif %}</p>
 {% else %}<p>No resume uploaded yet.</p>{% endif %}
 <input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF or DOCX recommended (Naukri accepts only these), up to 5 MB. Your original file is never changed.</small></div></div>
+<div class="box"><h2>LaTeX resume template (optional)</h2><div class="pad">
+<p class="muted">Want every tailored resume in <b>your</b> LaTeX layout? Paste or upload your complete <code>.tex</code> file. JobPilot keeps your preamble and styling and rewrites only the content for each job, then compiles a PDF. Your template may contain your real resume or placeholder text.</p>
+<p>PDF compiler on this server: <b>{{ compiler or 'none' }}</b>{% if not compiler %} &mdash; you will still get the <code>.tex</code> file for each job (compile it free on Overleaf). See Help &rarr; LaTeX resume.{% endif %}
+&middot; <a href="/static/sample_resume.tex" download>Download a sample template</a>{% if preview %} &middot; <a href="/profile/template-preview.pdf">Download preview PDF</a>{% endif %}</p>
+<label>Upload .tex file</label><input type="file" name="latex_file" accept=".tex">
+<label>...or paste it here</label><textarea name="latex_template" style="min-height:220px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px">{{ template }}</textarea>
+<p><button class="btn" formaction="/profile/test-latex" data-ajax>Test that it compiles</button> {% if template %}<label style="display:inline;font-weight:400;margin-left:12px"><input type="checkbox" name="remove_template" style="width:auto"> Remove my template (go back to Word resumes)</label>{% endif %}</p></div></div>
 <div class="box"><h2>Details for application forms</h2><div class="pad"><div class="row">
 {% for k,l in [('full_name','Full name'),('email','Email'),('phone','Phone'),('city','Current city'),('linkedin','LinkedIn URL'),('github','GitHub URL'),('website','Website'),('years_exp','Years of experience'),('current_ctc','Current CTC'),('expected_ctc','Expected CTC'),('notice_period','Notice period')] %}
 <div><label>{{l}}</label><input type="text" name="p_{{k}}" value="{{ p.profile[k] }}"></div>{% endfor %}</div></div></div>

@@ -7,7 +7,7 @@
 <div class="box tw"><table><tr><th>Date</th><th>Role</th><th>Company</th><th>Source</th><th>Match</th><th>Resume</th><th>Status</th></tr>
 {% for a in rows %}<tr><td class="mono">{{a.date}}</td><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a><small>{{a.location}} &middot; {{a.mode}}{% if a.salary %} &middot; {{a.salary}}{% endif %}{% if a.notes %} &middot; {{a.notes}}{% endif %}</small></td>
 <td>{{a.company}}</td><td>{{a.source}}</td><td>{{a.match}}%</td>
-<td>{% if a.resume_file %}<a href="/resume/{{a.id}}">Tailored .docx</a>{% else %}<span class="muted">Original</span>
+<td>{% if a.resume_file.endswith('.pdf') %}<a href="/resume/{{a.id}}">PDF</a> &middot; <a href="/resume/{{a.id}}?fmt=tex">LaTeX</a>{% elif a.resume_file.endswith('.tex') %}<a href="/resume/{{a.id}}">LaTeX</a> <span class="muted">(no PDF)</span>{% elif a.resume_file %}<a href="/resume/{{a.id}}">Tailored .docx</a>{% else %}<span class="muted">Original</span>
 <form method="post" action="/jobs/{{a.id}}/tailor" data-ajax><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn sm">Tailor now</button></form>{% endif %}</td>
 <td><form method="post" action="/jobs/{{a.id}}/status" data-ajax><input type="hidden" name="csrf" value="{{ csrf() }}"><select name="status" data-auto>{% for s in statuses %}<option {{ 'selected' if s==a.status }}>{{s}}</option>{% endfor %}</select></form></td></tr>
 {% else %}<tr><td colspan="7" class="muted">Nothing here yet. Add job titles in Job Search, then press "Search jobs now" on the Dashboard.</td></tr>{% endfor %}</table></div>{% endblock %}

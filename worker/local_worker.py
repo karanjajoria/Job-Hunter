@@ -160,11 +160,31 @@ def collect_indeed(page, roles, locs, found):
                                "company": first_text(c, ["[data-testid='company-name']", ".companyName"]), "location": first_text(c, ["[data-testid='text-location']", ".companyLocation"])}
             print(f"Indeed {url}: {n} cards"); pause(4, 8)
 
+SAMESITE = {"no_restriction": "None", "none": "None", "lax": "Lax", "strict": "Strict"}
+
+def load_cookies(ctx):
+    """Server mode: import browser cookies exported by the user (Cookie-Editor JSON) so the server is 'logged in'."""
+    f = os.environ.get("JP_COOKIES")
+    if not f: return
+    import json
+    out = []
+    for c in json.loads(Path(f).read_text()):
+        if not c.get("name") or not c.get("domain"): continue
+        d = {"name": c["name"], "value": str(c.get("value", "")), "domain": c["domain"], "path": c.get("path", "/"),
+             "secure": bool(c.get("secure", True)), "httpOnly": bool(c.get("httpOnly", False))}
+        if c.get("expirationDate"): d["expires"] = float(c["expirationDate"])
+        if str(c.get("sameSite", "")).lower() in SAMESITE: d["sameSite"] = SAMESITE[str(c["sameSite"]).lower()]
+        out.append(d)
+    if out: ctx.add_cookies(out); print(f"Imported {len(out)} login cookies.")
+
 def launch(pw):
     args = ["--disable-blink-features=AutomationControlled"] + (["--start-minimized"] if BG else [])
+    if os.environ.get("JP_SERVER") == "1": args += ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
+    profile = os.environ.get("JP_PROFILE_DIR") or str(HERE / "browser_profile")
     kw = dict(headless=HEADLESS, ignore_default_args=["--enable-automation"], args=args, viewport={"width": 1366, "height": 850})
-    try: return pw.chromium.launch_persistent_context(str(HERE / "browser_profile"), channel="chrome", **kw)
-    except Exception: return pw.chromium.launch_persistent_context(str(HERE / "browser_profile"), **kw)
+    try: ctx = pw.chromium.launch_persistent_context(profile, channel="chrome", **kw)
+    except Exception: ctx = pw.chromium.launch_persistent_context(profile, **kw)
+    load_cookies(ctx); return ctx
 
 def diagnose(page):
     out = HERE / "diagnostics"; out.mkdir(exist_ok=True); verdict = []

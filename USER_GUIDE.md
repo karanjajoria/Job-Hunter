@@ -37,6 +37,13 @@ Your resume is personal data. Read your AI provider's data terms before choosing
 
 The **Get started** box on the Dashboard ticks these off for you.
 
+## Sign in, password reset and security
+
+- **Forgot your password?** On the sign-in page click **Forgot password?**, enter your email, and open the link we send. It works **once, for 1 hour**. You always see the same message whether or not the email exists.
+- If the server has no email set up, the link is sent to your own **Telegram** (if you saved it in Settings). Otherwise ask the site owner: **Admin -> Create reset link** gives them a link to send you.
+- **Change password** any time in Settings (bottom). Use 10+ characters.
+- Sign-in and reset requests are rate limited. Your data is private to your account; API keys are stored encrypted.
+
 ## The pages
 
 | Page | Use it to |
@@ -46,7 +53,8 @@ The **Get started** box on the Dashboard ticks these off for you.
 | **Job Search** | Choose what to look for and where |
 | **Resume & Profile** | Upload your resume; enter the details used on application forms |
 | **Autopilot** | Turn on hands-free searching and applying, and set safety limits |
-| **Settings** | Connect the AI model, notifications, job source keys; get your agent token |
+| **Settings** | Connect the AI model, notifications, job source keys; agent token; change password |
+| **Admin** | (Owner only) see users and create password-reset links |
 | **Help** | This manual |
 
 Messages (saved, errors, results) pop up in the bottom-right corner of your screen wherever you are on the page, and the page keeps its scroll position. Click a message to dismiss it; errors stay longer.
@@ -159,6 +167,46 @@ CSV columns: id, date, title, company, location, mode, salary, source, url, matc
 
 Each job gets a Word file that reorders and rewords your real experience for the posting, plus a cover note. The AI is instructed never to invent employers, dates, skills or numbers, but mistakes are possible: spot-check a few before trusting Autopilot. If tailoring fails, the job is still queued with your original resume.
 
+## LaTeX resume
+
+Want every resume in **your own LaTeX layout**? JobPilot can tailor your resume *inside your template* and give you a ready PDF plus the `.tex` source.
+
+### Set it up (2 minutes)
+1. Open **Resume & Profile -> LaTeX resume template**.
+2. Upload your `.tex` file or paste it. It must be one complete file (`\documentclass` ... `\end{document}`). No sample yet? Click **Download a sample template** and edit it.
+3. Press **Test that it compiles**. You get **Download preview PDF** to check the look.
+4. Save. From now on every tailored resume uses your template.
+
+Your template can hold your **real resume** (best: it is then the source of truth, and your Word/PDF resume becomes optional) or placeholder text, in which case your uploaded resume supplies the facts.
+
+### What happens for each job
+- Your **preamble** (packages, margins, fonts, macros) is kept exactly as is. The AI only rewrites the document body, using the commands your template already uses, reorders and rewords bullets and skills for the job, and never invents facts.
+- JobPilot compiles it. If LaTeX reports an error, the error is sent back to the AI once to fix it.
+- On the Jobs page you get **PDF** and **LaTeX** links. The PDF is what gets uploaded when applying.
+- If it cannot be compiled, you still get the `.tex` (open it free on **overleaf.com**), and applying uses your original resume so nothing breaks.
+
+### Where the PDF is built
+| Setup | PDF? |
+|---|---|
+| Docker deployment (INSTALL.md, Option B) or your own PC/server with TeX Live | Yes, on the server |
+| Plain Render (Option A) | No compiler: you get `.tex` files. Either compile on Overleaf, or set `LATEX_REMOTE=1` (or `"latex_remote": true` in `jobpilot.config.json`) to compile on the free texlive.net service. **That sends your resume text to them.** |
+
+### Rules and safety
+- Common packages work (titlesec, enumitem, hyperref, geometry, fullpage, fancyhdr, xcolor, tabularx, marvosym...). Exotic packages that are not installed make the test fail with a clear error.
+- For security, templates (and AI output) that read or write files or run programs are rejected: `\write18`, `\immediate`, `\openin`, `\openout`, `\read`, `\input{...}` with a path, `shellesc`, `minted`, and similar. Plain `\input{glyphtounicode}` is fine.
+- Keep it to a single `.tex` file with no images (images cannot be uploaded).
+- Pdflatex-style templates work best; fontspec/XeLaTeX-only templates are not supported on the Docker setup.
+- Smart quotes and dashes in AI output are converted to LaTeX automatically.
+
+### LaTeX troubleshooting
+| Message | Fix |
+|---|---|
+| The template must contain \documentclass | Paste the whole file, not a fragment |
+| ...not allowed for security reasons | Remove that command from the template (often `\input{file}` or a shell package) |
+| Your template does not compile: ! Undefined control sequence | A macro is missing; check the preamble you pasted is complete |
+| This server has no LaTeX compiler | Use Option B (Docker), `LATEX_REMOTE=1`, or compile the `.tex` on Overleaf |
+| LaTeX saved but did not compile | The AI's edit broke after one repair try. Press **Tailor now** again, or use a stronger model |
+
 ## Local agent
 
 ### What it is
@@ -191,6 +239,24 @@ Naukri and Indeed have no public API and use bot protection, so this is the leas
 | no job links / cards found | Open the screenshot in `worker/diagnostics/`. A CAPTCHA means blocked; a normal page means the site's layout changed and selectors need updating |
 
 Jobs that say "Apply on company site" are Skipped; Naukri applications are marked Applied only when Naukri confirms; Indeed jobs are collected but you apply yourself.
+
+## Server worker (no local program)
+
+By default the browser work runs in a small program on your computer (the local agent). If you would rather not run anything locally, the **server can run the same browser worker itself**, controlled by one config file.
+
+### Turn it on
+1. Deploy with **Option B (Docker)** (INSTALL.md); it contains Chromium. The plain Render setup cannot do this.
+2. Set `"worker_mode": "server"` in **`jobpilot.config.json`** in the repository (or the environment variable `WORKER_MODE=server`; the variable wins). Redeploy.
+3. The Dashboard box now says **Server worker**. With **Autopilot ON** the server collects jobs, applies and refreshes Naukri on its own, per user, one browser task at a time.
+
+### Naukri login on the server
+A server has no screen to log in with, so give it your session instead: install the free **Cookie-Editor** browser extension, log in to naukri.com, **Export -> JSON**, and paste it into **Settings -> 5. Browser session cookies**. They are stored encrypted and used only by your own worker runs. Re-export if Naukri logs you out (usually every few weeks).
+
+### Be realistic
+- **Memory:** Chromium needs roughly 300-500 MB; Render's free 512 MB can run out of memory and restart. A paid instance, or a free VM/home computer with more RAM, is far more reliable.
+- **Naukri and Indeed often block datacenter addresses** and may reject cookies used from a different location. Career-page applying works well from a server; Naukri is far more dependable from the local agent on your home internet.
+- **No review window:** server applications are always automatic, protected by the Autopilot safety rules (required fields, CAPTCHA, confirmation, daily cap).
+- A **home PC, Raspberry Pi or free cloud VM** running JobPilot in server mode (Option C in INSTALL.md) gives you "no local helper program" with a home internet address.
 
 ## Autopilot
 
@@ -230,6 +296,8 @@ It cannot answer custom questions, solve CAPTCHAs, or log in for you, and it can
 | No jobs found | Broaden keywords, lower minimum match, remove strict locations, check Dashboard -> last search |
 | Tailoring skipped | Read Notes on the Jobs page; see "If tailoring isn't working" |
 | No Telegram messages | Press Start in your bot, then **Find my Telegram chat ID**; check the storage banner |
+| Server worker says it needs Docker | Deploy with Option B, or switch back to `"worker_mode": "agent"` |
+| Reset email never arrives | Check spam; the owner must set `SMTP_*` variables (INSTALL.md) or use Admin -> Create reset link |
 | Dashboard says agent not connected | Start `start_agent`; check the address in `worker/config.json`; use Chrome/Edge/Firefox; allow local network access |
 | Agent: bad token / 401 | Copy the current token from Settings into `worker/config.json` |
 | Autopilot isn't applying | Is it ON? Is the agent online? Is today's cap reached? Are there "To apply" jobs above your minimum match? |

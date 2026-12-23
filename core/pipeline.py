@@ -1,7 +1,7 @@
 """search -> filter -> score -> tailor resume -> queue for apply -> notify."""
 import logging, re, threading, time
 from datetime import datetime
-from . import jobs as J, llm, notify, resume, store
+from . import jobs as J, latex, llm, notify, resume, store
 
 log = logging.getLogger("jobpilot")
 RUNNING, _lock = set(), threading.Lock()
@@ -47,19 +47,49 @@ def tailor(uid, job, base_text, prefs):
 
 def base_text(uid):
     bp = store.base_resume(uid)
-    try: return resume.extract_text(bp) if bp else ""
+    if not bp: return store.get_template(uid)   # a LaTeX resume with real content is itself the source of facts
+    try: return resume.extract_text(bp)
     except Exception: return ""
 
+def _key(uid, prefs):
+    key = store.get_secret(uid, "llm_key")
+    if not key and not llm.is_local(prefs["llm"]): raise RuntimeError("No AI key saved. Add one in Settings -> AI model.")
+    return key
+
+def tailor_latex(uid, job, tpl, facts, prefs):
+    """Returns (tex, pdf_bytes_or_None, cover, problem). problem is '' when a PDF was produced."""
+    if not facts.strip(): raise RuntimeError("No resume content found. Upload your resume or a LaTeX resume with real content.")
+    key = _key(uid, prefs); preamble = tpl[: tpl.index("\\begin{document}")]
+    prompt = f"JOB: {job['title']} at {job['company']}\n{job.get('description', '')[:4000]}\n\nTEMPLATE (.tex):\n{tpl}\n\nCANDIDATE FACTS:\n{facts[:8000]}"
+    out = llm.complete(prefs["llm"], key, latex.SYSTEM_TEX, prompt, max_tokens=6000)
+    body, cover = latex.split_body(out)
+    for attempt in (0, 1):
+        tex = latex.normalize(preamble + body); latex.check_safe(tex)
+        ok, pdf, msg = latex.compile_pdf(tex)
+        if ok or msg == "no-compiler" or attempt == 1: break
+        out = llm.complete(prefs["llm"], key, latex.SYSTEM_TEX, prompt + f"\n\nYOUR PREVIOUS BODY FAILED TO COMPILE:\n{body}\n\nERRORS:\n{msg}\n\nFix the errors. Output the corrected body only, then ---COVER--- as before.", max_tokens=6000)
+        body, cover2 = latex.split_body(out); cover = cover2 or cover
+    return tex, (pdf if ok else None), cover, ("" if ok else msg)
+
 def tailor_app(uid, aid, prefs=None, text=None):
-    """Tailor the resume for one tracked job. Returns (ok, message)."""
+    """Tailor the resume for one tracked job (LaTeX template if the user has one, otherwise a Word file). Returns (ok, message)."""
     prefs = prefs or store.load_prefs(uid); a = store.get_app(uid, aid)
     if not a: return False, "Job not found."
+    job = {"title": a["title"], "company": a["company"], "description": store.job_text(uid, aid)}
+    facts = text if text is not None else base_text(uid); tpl = store.get_template(uid); d = store.udir(uid)
     try:
-        body, cover = tailor(uid, {"title": a["title"], "company": a["company"], "description": store.job_text(uid, aid)},
-                             text if text is not None else base_text(uid), prefs)
-        fname = f"resumes/{aid}.docx"
-        resume.md_to_docx(body, store.udir(uid) / fname)
-        (store.udir(uid) / f"resumes/{aid}.cover.txt").write_text(cover or "")
+        if tpl:
+            tex, pdf, cover, problem = tailor_latex(uid, job, tpl, facts, prefs)
+            (d / f"resumes/{aid}.tex").write_text(tex, encoding="utf-8"); (d / f"resumes/{aid}.cover.txt").write_text(cover or "")
+            if pdf:
+                (d / f"resumes/{aid}.pdf").write_bytes(pdf); store.update_app(uid, aid, resume_file=f"resumes/{aid}.pdf", notes=""); return True, "Tailored LaTeX resume and PDF created."
+            note = ("LaTeX saved; no PDF compiler on the server (see Help: LaTeX resume). Your original resume is used for applying." if problem == "no-compiler"
+                    else f"LaTeX saved but did not compile: {problem.splitlines()[0][:100] if problem else 'unknown'}")
+            store.update_app(uid, aid, resume_file=f"resumes/{aid}.tex", notes=note); return True, note
+        if not facts.strip():
+            raise RuntimeError("Could not read any text from your resume (scanned/image PDF?). Upload a DOCX or a text-based PDF in Resume & Profile.")
+        body, cover = tailor(uid, job, facts, prefs); fname = f"resumes/{aid}.docx"
+        resume.md_to_docx(body, d / fname); (d / f"resumes/{aid}.cover.txt").write_text(cover or "")
         store.update_app(uid, aid, resume_file=fname, notes=""); return True, "Tailored resume created."
     except Exception as e:
         msg = str(e)[:220]; store.update_app(uid, aid, notes=f"Not tailored: {msg}"); log.warning("tailor failed: %s", msg)

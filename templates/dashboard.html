@@ -5,16 +5,16 @@
 {% for t,ok,l in checks %}<li class="{{ 'done' if ok }}"><span>{{ '✓' if ok else '○' }}</span> <a href="{{l}}">{{t}}</a></li>{% endfor %}</ul></div></div>{% endif %}
 <div class="grid"><div class="stat"><b>{{ total }}</b><span>Total jobs</span></div>
 {% for s in ['To apply','Applied','Interview','Offer','Rejected','Failed'] %}<div class="stat"><b>{{ counts.get(s,0) }}</b><span>{{ s }}</span></div>{% endfor %}</div>
-<div class="box"><h2>Autopilot</h2><div class="pad"><p>Status: <b>{{ 'ON' if p.autopilot.enabled else 'OFF' }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b> &middot; Local agent: <b>{{ 'online' if agent_on else 'not connected' }}</b> (last seen {{ p.last_worker_seen or 'never' }} UTC)<br>
+<div class="box"><h2>Autopilot</h2><div class="pad"><p>Status: <b>{{ 'ON' if p.autopilot.enabled else 'OFF' }}</b> &middot; Applied today: <b>{{ today }} / {{ p.autopilot.max_per_day }}</b> &middot; {{ 'Server worker' if mode=='server' else 'Local agent' }}: <b>{{ 'active' if agent_on else ('idle' if mode=='server' else 'not connected') }}</b> (last seen {{ p.last_worker_seen or 'never' }} UTC)<br>
 Last job search: <b>{{ p.last_run or 'never' }}</b> UTC &middot; Naukri profile refreshed: <b>{{ p.last_naukri_refresh or 'never' }}</b></p><p><a class="btn" href="/autopilot">Autopilot settings</a></p></div></div>
 <div class="box"><h2>Do something now</h2><div class="pad"><form method="post" action="/run" data-ajax style="display:inline"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn pri" {{ 'disabled' if running }}>Search jobs now</button></form>
 {% if pending %}<form method="post" action="/jobs/tailor-all" data-ajax style="display:inline"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn">Tailor {{ pending }} pending resume{{ 's' if pending>1 }}</button></form>{% endif %}</div></div>
-<div class="box" id="agent" data-token="{{ token }}" data-port="8765"><h2>Local agent (browser automation on your computer)</h2><div class="pad">
+<div class="box" id="agent" data-token="{{ token }}" data-port="8765" data-mode="{{ mode }}" data-csrf="{{ csrf() }}"><h2>{{ 'Server worker (browser automation on this server)' if mode=='server' else 'Local agent (browser automation on your computer)' }}</h2><div class="pad">
 <p id="agent-status" class="muted">Checking for the agent...</p>
 <p><button class="btn" data-run="discover" disabled>Collect jobs from Naukri/Indeed</button> <button class="btn pri" data-run="apply" disabled>Apply to queued jobs</button> <button class="btn" data-run="refresh" disabled>Refresh Naukri profile</button> <button class="btn" data-run="diagnose" disabled>Test browser sites</button></p>
 <div class="chk"><label><input type="checkbox" id="auto"> Submit without asking me (risky)</label></div>
 <pre id="agent-log" class="mono muted" style="white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
-<small>With Autopilot ON the agent does all this by itself. See Help &rarr; Local agent.</small></div></div>
+<small>With Autopilot ON this runs by itself. {% if mode=='server' %}Applying from this button submits without review (safety rules still apply).{% else %}See Help &rarr; Local agent.{% endif %}</small></div></div>
 <div class="box"><h2>Activity, last 14 days</h2><div class="bars">{% for d,n,h in bars %}<div title="{{n}} jobs"><i style="height:{{h}}%"></i>{{d}}</div>{% endfor %}</div></div>
 <div class="box"><h2>Latest jobs</h2><div class="tw"><table><tr><th>Role</th><th>Company</th><th>Match</th><th>Status</th></tr>
 {% for a in apps %}<tr><td><a href="{{a.url}}" target="_blank" rel="noopener noreferrer">{{a.title}}</a></td><td>{{a.company}}</td><td>{{a.match}}%</td><td><span class="lbl {{a.status|slug}}">{{a.status}}</span></td></tr>

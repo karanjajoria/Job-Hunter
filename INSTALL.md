@@ -20,6 +20,44 @@ Make the repo **private**. `.gitignore` already excludes `data/`, `.env`, `worke
 2. Open the service → **Environment** and note the generated `INVITE_CODE`. **Never change `SECRET_KEY`** afterwards: it decrypts stored API keys.
 3. Open `https://<your-service>.onrender.com` → **Create an account**. The first account becomes admin and needs no invite code. If the site is only for you, set `REGISTRATION=closed`.
 
+## 2b. Choose how to deploy
+
+| | **A. Render native (step 2 above)** | **B. Render Docker** | **C. Your own PC / Raspberry Pi / free VM** |
+|---|---|---|---|
+| Cost | Free | Free | Free (your hardware) |
+| Light and quick to deploy | Yes | Slower build (large image) | Manual |
+| LaTeX PDF resumes built on the server | No (`.tex` only, or `LATEX_REMOTE=1`) | **Yes** | **Yes** (install TeX Live) |
+| Browser worker runs on the server (no local program) | No (use the local agent, step 7) | **Yes** (`WORKER_MODE=server`) | **Yes** |
+| Memory risk on the free 512 MB plan | None | **High when Chromium runs** | None on a PC with 2 GB+ |
+| Naukri/Indeed reliability | Best via local agent | Often blocked (datacenter IP) | Good (home internet) |
+
+**Option B steps:** push the repo, then in Render choose **New -> Blueprint**, select the repo and set the blueprint file path to `render.docker.yaml` (or **New -> Web Service**, Language **Docker**, plan **Free**). Everything else (invite code, Drive storage, uptime monitor) is the same as Option A. The first build takes several minutes.
+
+**Option C steps** (Windows/Mac/Linux, Python 3.10+):
+```bash
+pip install -r requirements.txt -r requirements-server.txt
+python -m playwright install chromium          # browser for the server worker
+# install TeX Live (Linux: sudo apt install texlive-latex-extra texlive-fonts-recommended; Windows: MiKTeX; Mac: MacTeX or BasicTeX) for LaTeX PDFs
+# set SECRET_KEY, WORKER_MODE=server (see "Environment variables"), then:
+python app.py          # open http://localhost:5000
+```
+To reach it from your phone or keep it running, use a free tunnel or run it on an always-on machine. Free cloud VMs (for example Oracle Cloud's Always Free tier; check current terms and regional availability) also work.
+
+### The config file
+`jobpilot.config.json` in the repo root controls server behaviour. Environment variables (same name, upper-case) override it.
+```json
+{
+  "worker_mode": "agent",
+  "latex_remote": false
+}
+```
+- `worker_mode`: `"agent"` = browser tasks run in the local program (step 7); `"server"` = the server runs them itself (Options B or C).
+- `latex_remote`: `true` compiles LaTeX PDFs on texlive.net when the server has no compiler (sends resume text to them).
+
+## 2c. Password-reset email (optional, free)
+"Forgot password" needs the server to send email. With a Gmail account: Google Account -> Security -> 2-Step Verification -> **App passwords** -> create one. In Render -> Environment set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=<your gmail>`, `SMTP_PASS=<app password>`, `SMTP_FROM=<your gmail>` and redeploy.
+Without it, reset links go to the user's own Telegram (if set), and you (the admin) can create a link under **Admin** and send it to them.
+
 ## 3. Keep it awake
 Render spins a free service down after 15 minutes without inbound traffic. The app pings itself every 10 minutes while running, but a sleeping app cannot wake itself. Add a free monitor (UptimeRobot or cron-job.org) that requests `https://<your-service>.onrender.com/healthz` every 5 minutes.
 One always-on free service uses about 744 of the 750 free hours per month, so do not run a second free service in the same workspace.
@@ -48,7 +86,7 @@ Other options: Google Gemini (aistudio.google.com/apikey), OpenRouter free model
 Then **Resume & Profile** (upload resume, your details) and **Job Search** (titles, locations). Full field guide: the Help tab.
 
 ## 7. Install the local agent (one time, on your computer)
-This is what makes the dashboard buttons work.
+**Skip this step if you chose `worker_mode: server` (Option B or C).** The local agent is what makes the dashboard buttons work in the default setup.
 
 **Windows:** double-click `worker/start_agent.bat`.
 **Mac/Linux:** `bash worker/start_agent.sh`.
@@ -86,6 +124,9 @@ In JobPilot → **Autopilot**: tick **Turn Autopilot ON**, start with *max 5 app
 | `INVITE_CODE` | Code new users need under `invite` |
 | `STORAGE` | `local` or `gdrive` |
 | `GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN` | Drive credentials |
+| `WORKER_MODE` | `agent` (default) or `server`; overrides `jobpilot.config.json` |
+| `SMTP_HOST/PORT/USER/PASS/FROM` | Server email for password resets (2c) |
+| `LATEX_REMOTE` | `1` = compile PDFs on texlive.net when no local compiler |
 | `DISABLE_SCHEDULER` | `1` turns off background jobs |
 
 **Setting variables locally** (only for running `python app.py` yourself): bash `export SECRET_KEY=...`; PowerShell `$env:SECRET_KEY = "..."`; cmd `set SECRET_KEY=...`.

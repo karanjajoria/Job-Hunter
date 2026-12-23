@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<h1>Admin</h1><p class="muted">Users of this JobPilot. Server email for password resets: <b>{{ 'configured' if mail else 'not configured (set SMTP_* variables)' }}</b>.</p>
+{% if link %}<div class="box"><h2>Reset link</h2><div class="pad"><p class="mono tok">{{ link }}</p><small>Valid for 1 hour, single use. Send it privately to the user.</small></div></div>{% endif %}
+<div class="box tw"><table><tr><th>Email</th><th>Role</th><th>Joined (UTC)</th><th></th></tr>
+{% for u in users %}<tr><td>{{u.email}}</td><td>{{u.role}}</td><td class="mono">{{u.created}}</td>
+<td><form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="uid" value="{{u.id}}"><button class="btn sm">Create reset link</button></form></td></tr>{% endfor %}</table></div>{% endblock %}

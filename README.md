@@ -40,9 +40,12 @@ Anthropic, OpenAI and xAI Grok are supported but are **paid or credit-based**, s
 - **Autopilot:** searches, tailors resumes and applies on a schedule with no clicking, with safety rules (match threshold, daily cap, skip on CAPTCHA/unanswered questions, confirm-before-Applied)
 - GitHub-style UI: Dashboard, Jobs, Job Search, Resume & Profile, Autopilot, Settings, Help; in-place pop-up messages; setup checklist
 - Multi-user: separate data per user, invite-only sign-up, hashed passwords, CSRF protection, login throttling, encrypted API keys
-- Per-job tailored resume (.docx) and cover note. The prompt forbids inventing experience.
+- Per-job tailored resume and cover note. The prompt forbids inventing experience.
+- **Your own LaTeX resume template:** your preamble is kept, only the content is tailored, and a PDF plus `.tex` are produced (compile errors are auto-repaired once; unsafe LaTeX is rejected)
+- **Forgot password** by email (or Telegram), single-use 1-hour links, change-password, admin reset links
 - Sources: Remotive, RemoteOK, Adzuna, Greenhouse, Lever, Ashby, Workable, plus Naukri and Indeed through the local agent
-- Local agent: dashboard buttons or fully automatic; live log; in-browser Submit/Skip banners; diagnostics
+- Browser worker either as a **local agent** on your PC, or **on the server itself** via `jobpilot.config.json` (`worker_mode: server`, Docker deployment, cookie-based Naukri login)
+- Dashboard buttons or fully automatic; live log; in-browser Submit/Skip banners (local); diagnostics
 - Optional GitHub Actions workflow applies to career pages while your PC is off
 - Clear error messages for the AI model and Telegram, with one-click tests and Telegram chat-ID detection
 - Storage: local disk or Google Drive mirror
@@ -64,6 +67,8 @@ Full deployment: **[INSTALL.md](INSTALL.md)**. Operating manual: **[USER_GUIDE.m
 - Forms with CAPTCHAs, login walls or custom questions can't be completed automatically; Autopilot skips them and tells you.
 - Autopilot needs the local agent on a computer that stays on (except the optional career-page workflow). Indeed and LinkedIn applications are not automated.
 - Free LLM tiers have daily and per-minute limits and some may use your prompts to improve their products. Your resume is personal data; read each provider's terms.
+- The server worker needs a Docker deployment and enough RAM (Render's free 512 MB can run out when Chromium starts); Naukri/Indeed often block datacenter addresses.
+- LaTeX: pdflatex-style single-file templates only; templates using file-access commands are rejected for security.
 - CSV storage suits individuals and small groups.
 
 ## Layout
@@ -75,7 +80,10 @@ templates/ static/  GitHub-style UI
 worker/             agent.py · local_worker.py · config.py · start_agent.bat/.sh
 .github/workflows/  optional cloud career-page applying
 scripts/            Google Drive token helper
-render.yaml         Render blueprint
+render.yaml         Render blueprint (light, no browser/LaTeX)
+render.docker.yaml  Render blueprint with LaTeX + Chromium
+Dockerfile          image for the above
+jobpilot.config.json  worker_mode and other server settings
 ```
 
 License: MIT.

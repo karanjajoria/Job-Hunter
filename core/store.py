@@ -17,7 +17,7 @@ DEFAULT_PREFS = {
     "roles": [], "exclude": [], "locations": [], "modes": ["remote", "hybrid", "onsite"],
     "min_salary_lpa": 0, "max_per_run": 15, "min_match": 40, "interval_hours": 12,
     "auto_run": True, "greenhouse": [], "lever": [], "ashby": [], "workable": [], "adzuna": True, "remotive": True,
-    "remoteok": True, "browser_sources": ["naukri"], "offline_notified": False,
+    "remoteok": True, "browser_sources": ["naukri"], "offline_notified": False, "server_state": {},
     "autopilot": {"enabled": False, "min_match": 60, "max_per_day": 10, "discover_hours": 6, "apply_hours": 4, "refresh_naukri": True},
     "last_run": "", "last_naukri_refresh": "", "last_worker_seen": "",
     "profile": {"full_name": "", "email": "", "phone": "", "city": "", "linkedin": "",
@@ -151,6 +151,13 @@ def verify(email, password):
     u = user_by(email=email.lower().strip())
     return u if u and check_password_hash(u["pw_hash"], password) else None
 
+def set_password(uid, new_password):
+    with LOCK:
+        rows = users()
+        for r in rows:
+            if r["id"] == uid: r["pw_hash"] = generate_password_hash(new_password)
+        write_csv(USERS, USER_FIELDS, rows)
+
 def rotate_token(uid):
     with LOCK:
         rows = users(); tok = ""
@@ -254,3 +261,14 @@ def save_job_text(uid, app_id, text):
 def job_text(uid, app_id):
     p = udir(uid) / "jobtext" / f"{app_id}.txt"
     return p.read_text() if p.exists() else ""
+
+
+def get_template(uid):
+    p = udir(uid) / "template.tex"
+    return p.read_text(errors="ignore") if p.exists() else ""
+
+def save_template(uid, text):
+    p = udir(uid) / "template.tex"; p.write_text(text, encoding="utf-8"); sync(p)
+
+def delete_template(uid):
+    (udir(uid) / "template.tex").unlink(missing_ok=True); (udir(uid) / "template_preview.pdf").unlink(missing_ok=True)

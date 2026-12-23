@@ -1,0 +1,29 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\titleformat{\section}{\large\bfseries\scshape}{}{0em}{}[\titlerule]
+\titlespacing{\section}{0pt}{8pt}{4pt}
+\newcommand{\resumeItem}[1]{\item #1}
+\newcommand{\resumeHeading}[4]{\textbf{#1} \hfill #2\\ \textit{#3} \hfill \textit{#4}\par\vspace{-2pt}}
+\begin{document}
+\begin{center}
+{\LARGE \textbf{Your Name}}\\[2pt]
+City \textbar{} +91-0000000000 \textbar{} \href{mailto:you@example.com}{you@example.com} \textbar{} \href{https://linkedin.com/in/you}{linkedin.com/in/you}
+\end{center}
+\section{Summary}
+Two sentences about you.
+\section{Skills}
+\textbf{Languages:} Python, SQL \quad \textbf{Tools:} Git, Docker
+\section{Experience}
+\resumeHeading{Job Title}{Jan 2022 -- Present}{Company Name}{City}
+\begin{itemize}[leftmargin=*,nosep]
+\resumeItem{Achievement with a measurable result.}
+\resumeItem{Another achievement.}
+\end{itemize}
+\section{Education}
+\resumeHeading{Degree}{2018 -- 2022}{University}{City}
+\end{document}
