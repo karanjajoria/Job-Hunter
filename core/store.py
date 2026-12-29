@@ -17,7 +17,7 @@ DEFAULT_PREFS = {
     "roles": [], "exclude": [], "locations": [], "modes": ["remote", "hybrid", "onsite"],
     "min_salary_lpa": 0, "max_per_run": 15, "min_match": 40, "interval_hours": 12,
     "auto_run": True, "greenhouse": [], "lever": [], "ashby": [], "workable": [], "adzuna": True, "remotive": True,
-    "remoteok": True, "browser_sources": ["naukri"], "offline_notified": False, "server_state": {},
+    "remoteok": True, "browser_sources": ["naukri"], "offline_notified": False, "latex_online": False, "server_state": {},
     "autopilot": {"enabled": False, "min_match": 60, "max_per_day": 10, "discover_hours": 6, "apply_hours": 4, "refresh_naukri": True},
     "last_run": "", "last_naukri_refresh": "", "last_worker_seen": "",
     "profile": {"full_name": "", "email": "", "phone": "", "city": "", "linkedin": "",
@@ -46,7 +46,8 @@ class Drive:
                             scopes=["https://www.googleapis.com/auth/drive.file"])
         self.svc = build("drive", "v3", credentials=creds, cache_discovery=False)
         q = "name='JobPilot' and mimeType='application/vnd.google-apps.folder' and trashed=false"
-        f = self.svc.files().list(q=q, fields="files(id)").execute()["files"]
+        # oldest folder first: if an earlier attempt left extra empty folders, keep using the original one that holds the data
+        f = self.svc.files().list(q=q, orderBy="createdTime", fields="files(id)").execute()["files"]
         self.folder = f[0]["id"] if f else self.svc.files().create(
             body={"name": "JobPilot", "mimeType": "application/vnd.google-apps.folder"},
             fields="id").execute()["id"]
@@ -87,26 +88,67 @@ def drive():
     return _drive
 
 
+_DS = {"ok": None, "last_ok": "", "error": ""}   # Drive health, shown on the Dashboard and Settings
+
+def _record(ok, err=""):
+    if ok: _DS.update(ok=True, last_ok=datetime.utcnow().isoformat(timespec="seconds"), error="")
+    else: _DS.update(ok=False, error=err[:240])
+
+def _explain(e):
+    m = str(e)
+    if "invalid_grant" in m or "Token has been expired" in m:
+        return ("Google rejected the saved login (invalid_grant): the token expired or was revoked. Publish your OAuth app, run "
+                "scripts/get_google_token.py again, and update GOOGLE_REFRESH_TOKEN in Render.")
+    if "accessNotConfigured" in m or "has not been used" in m: return "The Google Drive API is not enabled in your Google Cloud project."
+    return f"{type(e).__name__}: {m[:160]}"
+
+def drive_env_missing(): return [k for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN") if not os.getenv(k)]
+
+def drive_status():
+    if os.getenv("STORAGE", "local") != "gdrive": return {"mode": "local", "ok": None, "error": "", "last_ok": ""}
+    miss = drive_env_missing()
+    if miss: return {"mode": "gdrive", "ok": False, "error": "Missing settings in Render: " + ", ".join(miss), "last_ok": ""}
+    return {"mode": "gdrive", **_DS}
+
 def sync(path):
     """Mirror a file to Drive in the background (no-op for local storage)."""
-    if os.getenv("STORAGE", "local") != "gdrive":
-        return
+    if os.getenv("STORAGE", "local") != "gdrive": return
     def _go():
         try:
-            drive().push(str(Path(path).relative_to(DATA)).replace(os.sep, "__"), path)
+            drive().push(str(Path(path).relative_to(DATA)).replace(os.sep, "__"), path); _record(True)
         except Exception as e:
-            log.warning("Drive sync failed: %s", e)
+            log.warning("Drive sync failed: %s", type(e).__name__); _record(False, _explain(e))
     threading.Thread(target=_go, daemon=True).start()
 
-
 def restore():
+    if os.getenv("STORAGE", "local") != "gdrive": return
     try:
-        d = drive()
-        if d:
-            d.pull_all(); log.info("Restored data from Google Drive")
+        d = drive(); d.pull_all(); _record(True); log.info("Restored data from Google Drive")
     except Exception as e:
-        log.warning("Drive restore failed: %s", e)
+        log.warning("Drive restore failed: %s", type(e).__name__); _record(False, _explain(e))
 
+def drive_test():
+    """Connect, write and read back a small file. Returns (ok, message)."""
+    if drive_env_missing() and os.getenv("STORAGE", "local") == "gdrive": return False, "Missing settings in Render: " + ", ".join(drive_env_missing())
+    if os.getenv("STORAGE", "local") != "gdrive": return False, "Storage is set to local. Set STORAGE=gdrive in Render and redeploy."
+    try:
+        d = drive(); t = DATA / "healthcheck.txt"; t.write_text(datetime.utcnow().isoformat()); d.push("healthcheck.txt", t); _record(True)
+        n = len(d.svc.files().list(q=f"'{d.folder}' in parents and trashed=false", fields="files(id)", pageSize=1000).execute()["files"])
+        return True, f"Google Drive works. Your JobPilot folder holds {n} files."
+    except Exception as e:
+        _record(False, _explain(e)); return False, _explain(e)
+
+def push_all():
+    """Upload every local data file to Drive (after fixing a broken connection). Returns (uploaded, failed, first_error)."""
+    ok = bad = 0; err = ""
+    try: d = drive()
+    except Exception as e: _record(False, _explain(e)); return 0, 0, _explain(e)
+    for f in DATA.rglob("*"):
+        rel = f.relative_to(DATA)
+        if not f.is_file() or "browser_profile" in rel.parts or f.suffix == ".tmp" or f.name.startswith("cookies.tmp"): continue
+        try: d.push(str(rel).replace(os.sep, "__"), f); ok += 1
+        except Exception as e: bad += 1; err = err or _explain(e)
+    _record(bad == 0, err); return ok, bad, err
 
 # ---------- CSV helpers ----------
 def read_csv(path, fields):
@@ -256,7 +298,7 @@ def applied_today(uid):
     return sum(1 for a in list_apps(uid) if a.get("applied_on") == t and a["status"] == "Applied")
 
 def save_job_text(uid, app_id, text):
-    d = udir(uid) / "jobtext"; d.mkdir(exist_ok=True); (d / f"{app_id}.txt").write_text(text or "")
+    d = udir(uid) / "jobtext"; d.mkdir(exist_ok=True); (d / f"{app_id}.txt").write_text(text or ""); sync(d / f"{app_id}.txt")
 
 def job_text(uid, app_id):
     p = udir(uid) / "jobtext" / f"{app_id}.txt"

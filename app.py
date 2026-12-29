@@ -193,7 +193,7 @@ def dashboard():
     return render_template("dashboard.html", apps=apps[::-1][:8], counts=c, total=len(apps), p=p, running=uid in pipeline.RUNNING,
                            bars=[(d[5:], per[d], int(per[d] / mx * 100)) for d in days], checks=checks, setup_done=all(x[1] for x in checks),
                            token=g.user["api_token"], pending=pending, today=store.applied_today(uid), agent_on=agent_online(p), mode=MODE,
-                           ephemeral=bool(os.getenv("RENDER")) and os.getenv("STORAGE", "local") == "local")
+                           ephemeral=bool(os.getenv("RENDER")) and os.getenv("STORAGE", "local") == "local", drive=store.drive_status())
 
 @app.route("/run", methods=["POST"])
 @login_required
@@ -280,6 +280,7 @@ def profile():
         if up and up.filename:
             try: store.save_resume(uid, up)
             except ValueError as e: return done(str(e), "error", to=url_for("profile"))
+        p = store.load_prefs(uid); p["latex_online"] = "latex_online" in request.form; store.save_prefs(uid, p)
         if "remove_template" in request.form: store.delete_template(uid)
         else:
             tf = request.files.get("latex_file"); text = (tf.read().decode("utf-8", "ignore") if tf and tf.filename else request.form.get("latex_template", "")).strip()
@@ -289,7 +290,7 @@ def profile():
                 store.save_template(uid, text + "\n")
         return done("Profile saved.", to=url_for("profile"))
     bp = store.base_resume(uid); n = len(pipeline.base_text(uid)) if bp else 0
-    return render_template("profile.html", p=p, resume=bp, chars=n, template=store.get_template(uid), compiler=latex.compiler(),
+    return render_template("profile.html", p=p, resume=bp, chars=n, template=store.get_template(uid), compiler=latex.compiler(p.get("latex_online", False)), local_compiler=latex.local_compiler(),
                            preview=(store.udir(uid) / "template_preview.pdf").exists())
 
 @app.route("/profile/test-latex", methods=["POST"])
@@ -297,13 +298,14 @@ def profile():
 def test_latex():
     uid = g.user["id"]; tpl = request.form.get("latex_template", "").strip() or store.get_template(uid)
     if not tpl: return done("Paste or upload your LaTeX template first.", "error")
+    p = store.load_prefs(uid); p["latex_online"] = "latex_online" in request.form; store.save_prefs(uid, p)   # the box you ticked applies to this test
     try:
-        latex.check_template(tpl); ok, pdf, msg = latex.compile_pdf(latex.normalize(tpl))
+        latex.check_template(tpl); ok, pdf, msg = latex.compile_pdf(latex.normalize(tpl), remote=p["latex_online"])
     except ValueError as e: return done(str(e), "error")
     if msg == "no-compiler":
-        return done("This server has no LaTeX compiler, so PDFs cannot be made here. Your .tex files are still created; compile them free on overleaf.com, "
-                    "or deploy with the Docker option (INSTALL.md).", "error")
-    if not ok: return done("Your template does not compile: " + msg[:300], "error")
+        return done("This server has no LaTeX compiler. Tick 'Compile PDFs online' just above this button, then press Test again. "
+                    "(Your .tex files are still created either way, and you can compile them free on overleaf.com.)", "error")
+    if not ok: return done("Could not make a PDF: " + msg[:350], "error")
     (store.udir(uid) / "template_preview.pdf").write_bytes(pdf)
     return done("Template compiles. Use 'Download preview PDF' to check how it looks.", reload=True)
 
@@ -370,7 +372,22 @@ def settings():
             return done("Saved, but the Telegram chat ID looks wrong. It should be a number like 123456789. Use 'Find my Telegram chat ID'.", "error", to=url_for("settings"))
         return done("Settings saved.", to=url_for("settings"))
     p = store.load_prefs(uid)
-    return render_template("settings.html", p=p, have={k: store.has_secret(uid, k) for k in SECRETS}, token=store.user_by(id=uid)["api_token"], storage=os.getenv("STORAGE", "local"))
+    return render_template("settings.html", p=p, have={k: store.has_secret(uid, k) for k in SECRETS}, token=store.user_by(id=uid)["api_token"], storage=os.getenv("STORAGE", "local"), drive=store.drive_status())
+
+@app.route("/settings/test-drive", methods=["POST"])
+@login_required
+def test_drive():
+    if g.user["role"] != "admin": abort(403)
+    ok, msg = store.drive_test(); return done(msg, "ok" if ok else "error")
+
+@app.route("/settings/backup-drive", methods=["POST"])
+@login_required
+def backup_drive():
+    if g.user["role"] != "admin": abort(403)
+    def go():
+        n, bad, err = store.push_all(); logging.info("Drive backup: %s uploaded, %s failed %s", n, bad, err)
+    threading.Thread(target=go, daemon=True).start()
+    return done("Backup started. Check the storage status on the Dashboard in a minute.")
 
 @app.route("/settings/test-llm", methods=["POST"])
 @login_required

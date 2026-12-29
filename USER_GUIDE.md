@@ -59,6 +59,25 @@ The **Get started** box on the Dashboard ticks these off for you.
 
 Messages (saved, errors, results) pop up in the bottom-right corner of your screen wherever you are on the page, and the page keeps its scroll position. Click a message to dismiss it; errors stay longer.
 
+## My data keeps disappearing
+
+You almost never need to redo the Google Cloud setup. Work through this list:
+
+1. **Dashboard / Settings -> Data storage.** It says whether storage is `local` or `gdrive` and whether Drive is **working**.
+2. **Mode says `local`:** nothing is being saved to Drive. In Render -> Environment set `STORAGE=gdrive`, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, and redeploy. (Without Docker/disk, Render erases local files on every restart or sleep.)
+3. **Mode is `gdrive` but status is PROBLEM:** the message tells you why.
+
+| Message | Fix |
+|---|---|
+| Missing settings in Render: ... | Add the missing variable names exactly, then redeploy |
+| invalid_grant / token expired | Your OAuth app is in *Testing*, which expires tokens after 7 days. In Google Cloud open **OAuth consent screen -> Publish app**, run `python scripts/get_google_token.py client_secret.json` again, paste the new `GOOGLE_REFRESH_TOKEN` into Render, redeploy |
+| Google Drive API is not enabled | Google Cloud -> APIs & Services -> Library -> Google Drive API -> Enable (in the same project as your OAuth client) |
+| Works, but old data is missing | You probably created a *new* OAuth client. Files made by one client are invisible to another. Use the original client ID/secret, or accept a fresh start |
+
+4. As admin press **Test Google Drive** (Settings -> Data storage). It writes a test file and reads the folder.
+5. After fixing, press **Back up everything to Drive now** to upload what is currently on the server (only possible if the server has not restarted since).
+6. Not sure? Press **Download CSV** on the Jobs page now and then as your own backup.
+
 ## Set up permanent storage (Google Drive)
 
 Render's free disk is erased on every restart. If the Dashboard shows a red "data will be erased" banner, follow INSTALL.md step 4 (Google Cloud OAuth, then set `STORAGE=gdrive`). Until then, your settings, API keys and Telegram details can disappear, which is the most common reason notifications or the AI "suddenly stop working".
@@ -189,7 +208,7 @@ Your template can hold your **real resume** (best: it is then the source of trut
 | Setup | PDF? |
 |---|---|
 | Docker deployment (INSTALL.md, Option B) or your own PC/server with TeX Live | Yes, on the server |
-| Plain Render (Option A) | No compiler: you get `.tex` files. Either compile on Overleaf, or set `LATEX_REMOTE=1` (or `"latex_remote": true` in `jobpilot.config.json`) to compile on the free texlive.net service. **That sends your resume text to them.** |
+| Plain Render (Option A) | No compiler on the server. Open **Resume & Profile**, tick **Compile PDFs online (free)**, save, and press **Test that it compiles**. PDFs are then built by free public services (texlive.net, with latex.ytotech.com as a backup). **Your resume text is sent to them.** The owner can also switch this on for everyone with `LATEX_REMOTE=1`. Prefer not to? Leave it off and compile the `.tex` files on overleaf.com. |
 
 ### Rules and safety
 - Common packages work (titlesec, enumitem, hyperref, geometry, fullpage, fancyhdr, xcolor, tabularx, marvosym...). Exotic packages that are not installed make the test fail with a clear error.
@@ -204,7 +223,8 @@ Your template can hold your **real resume** (best: it is then the source of trut
 | The template must contain \documentclass | Paste the whole file, not a fragment |
 | ...not allowed for security reasons | Remove that command from the template (often `\input{file}` or a shell package) |
 | Your template does not compile: ! Undefined control sequence | A macro is missing; check the preamble you pasted is complete |
-| This server has no LaTeX compiler | Use Option B (Docker), `LATEX_REMOTE=1`, or compile the `.tex` on Overleaf |
+| This server has no LaTeX compiler | Tick **Compile PDFs online (free)** in Resume & Profile and test again; or use Option B (Docker); or compile the `.tex` on Overleaf |
+| Could not make a PDF: ...unreachable | The online services are busy or down; try again later, use the other route above, or open the `.tex` in Overleaf |
 | LaTeX saved but did not compile | The AI's edit broke after one repair try. Press **Tailor now** again, or use a stronger model |
 
 ## Local agent

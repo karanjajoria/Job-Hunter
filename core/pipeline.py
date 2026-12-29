@@ -65,7 +65,7 @@ def tailor_latex(uid, job, tpl, facts, prefs):
     body, cover = latex.split_body(out)
     for attempt in (0, 1):
         tex = latex.normalize(preamble + body); latex.check_safe(tex)
-        ok, pdf, msg = latex.compile_pdf(tex)
+        ok, pdf, msg = latex.compile_pdf(tex, remote=prefs.get("latex_online", False))
         if ok or msg == "no-compiler" or attempt == 1: break
         out = llm.complete(prefs["llm"], key, latex.SYSTEM_TEX, prompt + f"\n\nYOUR PREVIOUS BODY FAILED TO COMPILE:\n{body}\n\nERRORS:\n{msg}\n\nFix the errors. Output the corrected body only, then ---COVER--- as before.", max_tokens=6000)
         body, cover2 = latex.split_body(out); cover = cover2 or cover
@@ -81,15 +81,17 @@ def tailor_app(uid, aid, prefs=None, text=None):
         if tpl:
             tex, pdf, cover, problem = tailor_latex(uid, job, tpl, facts, prefs)
             (d / f"resumes/{aid}.tex").write_text(tex, encoding="utf-8"); (d / f"resumes/{aid}.cover.txt").write_text(cover or "")
+            store.sync(d / f"resumes/{aid}.tex"); store.sync(d / f"resumes/{aid}.cover.txt")
             if pdf:
-                (d / f"resumes/{aid}.pdf").write_bytes(pdf); store.update_app(uid, aid, resume_file=f"resumes/{aid}.pdf", notes=""); return True, "Tailored LaTeX resume and PDF created."
-            note = ("LaTeX saved; no PDF compiler on the server (see Help: LaTeX resume). Your original resume is used for applying." if problem == "no-compiler"
+                (d / f"resumes/{aid}.pdf").write_bytes(pdf); store.sync(d / f"resumes/{aid}.pdf"); store.update_app(uid, aid, resume_file=f"resumes/{aid}.pdf", notes=""); return True, "Tailored LaTeX resume and PDF created."
+            note = ("LaTeX saved; no PDF compiler. Tick 'Compile PDFs online' in Resume & Profile, or open the .tex on Overleaf. Your original resume is used for applying." if problem == "no-compiler"
                     else f"LaTeX saved but did not compile: {problem.splitlines()[0][:100] if problem else 'unknown'}")
             store.update_app(uid, aid, resume_file=f"resumes/{aid}.tex", notes=note); return True, note
         if not facts.strip():
             raise RuntimeError("Could not read any text from your resume (scanned/image PDF?). Upload a DOCX or a text-based PDF in Resume & Profile.")
         body, cover = tailor(uid, job, facts, prefs); fname = f"resumes/{aid}.docx"
         resume.md_to_docx(body, d / fname); (d / f"resumes/{aid}.cover.txt").write_text(cover or "")
+        store.sync(d / fname); store.sync(d / f"resumes/{aid}.cover.txt")
         store.update_app(uid, aid, resume_file=fname, notes=""); return True, "Tailored resume created."
     except Exception as e:
         msg = str(e)[:220]; store.update_app(uid, aid, notes=f"Not tailored: {msg}"); log.warning("tailor failed: %s", msg)

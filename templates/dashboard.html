@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block body %}
 <h1>Dashboard</h1>
 {% if ephemeral %}<div class="flash error"><b>Your data will be erased when this server restarts.</b> Turn on Google Drive storage so nothing is lost: <a href="/help#set-up-permanent-storage-google-drive">setup steps</a>.</div>{% endif %}
+{% if drive.mode=='gdrive' and drive.ok==False %}<div class="flash error"><b>Google Drive is not saving your data.</b> {{ drive.error }} <a href="/help#my-data-keeps-disappearing">How to fix</a></div>{% endif %}
 {% if not setup_done %}<div class="box"><h2>Get started</h2><div class="pad"><ul class="check">
 {% for t,ok,l in checks %}<li class="{{ 'done' if ok }}"><span>{{ '✓' if ok else '○' }}</span> <a href="{{l}}">{{t}}</a></li>{% endfor %}</ul></div></div>{% endif %}
 <div class="grid"><div class="stat"><b>{{ total }}</b><span>Total jobs</span></div>

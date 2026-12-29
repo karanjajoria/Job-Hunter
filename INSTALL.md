@@ -71,6 +71,7 @@ Render's free disk is wiped on every restart, redeploy or spin-down. Use Drive:
 5. Back on the consent screen click **Publish app** (otherwise the token expires after 7 days). The `drive.file` scope needs no Google review.
 6. Render → Environment: `STORAGE=gdrive`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`. Redeploy.
 A **JobPilot** folder appears in your Drive after the first save.
+7. **Verify:** sign in as admin -> **Settings -> 6. Data storage** -> **Test Google Drive**. It must say "Google Drive works". The Dashboard shows a red banner whenever Drive stops saving. If it fails, see the Help page section "My data keeps disappearing".
 
 ## 5. Get a free AI key (Groq, recommended)
 1. console.groq.com → sign up (no card) → **API Keys → Create API Key** → copy the `gsk_...` key (shown once).

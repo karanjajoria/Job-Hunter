@@ -8,8 +8,10 @@
 <input type="file" name="resume" accept=".pdf,.docx,.txt"><small>PDF or DOCX recommended (Naukri accepts only these), up to 5 MB. Your original file is never changed.</small></div></div>
 <div class="box"><h2>LaTeX resume template (optional)</h2><div class="pad">
 <p class="muted">Want every tailored resume in <b>your</b> LaTeX layout? Paste or upload your complete <code>.tex</code> file. JobPilot keeps your preamble and styling and rewrites only the content for each job, then compiles a PDF. Your template may contain your real resume or placeholder text.</p>
-<p>PDF compiler on this server: <b>{{ compiler or 'none' }}</b>{% if not compiler %} &mdash; you will still get the <code>.tex</code> file for each job (compile it free on Overleaf). See Help &rarr; LaTeX resume.{% endif %}
+<p>PDF compiler: <b>{{ local_compiler or ('online service (enabled)' if compiler else 'none yet') }}</b>
 &middot; <a href="/static/sample_resume.tex" download>Download a sample template</a>{% if preview %} &middot; <a href="/profile/template-preview.pdf">Download preview PDF</a>{% endif %}</p>
+{% if not local_compiler %}<div class="flash {{ 'ok' if compiler else 'error' }}" style="margin-bottom:12px"><label style="font-weight:600;margin:0"><input type="checkbox" name="latex_online" style="width:auto" {{ 'checked' if p.latex_online }}> Compile PDFs online (free)</label>
+<small>This server has no LaTeX installed. Tick this to build PDFs on free public services (texlive.net, then latex.ytotech.com). <b>Your resume text is sent to them</b> for compiling; leave it off if that is not OK, and you will still get the <code>.tex</code> file for Overleaf.</small></div>{% else %}<input type="hidden" name="_unused" value="1">{% endif %}
 <label>Upload .tex file</label><input type="file" name="latex_file" accept=".tex">
 <label>...or paste it here</label><textarea name="latex_template" style="min-height:220px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px">{{ template }}</textarea>
 <p><button class="btn" formaction="/profile/test-latex" data-ajax>Test that it compiles</button> {% if template %}<label style="display:inline;font-weight:400;margin-left:12px"><input type="checkbox" name="remove_template" style="width:auto"> Remove my template (go back to Word resumes)</label>{% endif %}</p></div></div>
