@@ -18,7 +18,9 @@
     var label = sub ? sub.textContent : ""; if (sub) { sub.disabled = true; sub.textContent = "Working..."; }
     fetch(url, { method: "POST", body: fd, headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
       .then(function (r) { return r.json(); })
-      .then(function (j) { toast(j.msg, j.cat); if (j.reload) { saveScroll(); setTimeout(function () { location.reload(); }, 900); } })
+      .then(function (j) { toast(j.msg, j.cat);
+        if (j.models) { var dl = document.getElementById("model-list"); if (dl) { dl.innerHTML = ""; j.models.forEach(function (m) { var o = document.createElement("option"); o.value = m; dl.appendChild(o); }); } }
+        if (j.reload) { saveScroll(); setTimeout(function () { location.reload(); }, 900); } })
       .catch(function () { toast("The request failed. Check your connection and try again.", "error"); })
       .then(function () { if (sub) { sub.disabled = false; sub.textContent = label; } });
   });

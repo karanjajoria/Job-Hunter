@@ -58,6 +58,15 @@ To reach it from your phone or keep it running, use a free tunnel or run it on a
 "Forgot password" needs the server to send email. With a Gmail account: Google Account -> Security -> 2-Step Verification -> **App passwords** -> create one. In Render -> Environment set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=<your gmail>`, `SMTP_PASS=<app password>`, `SMTP_FROM=<your gmail>` and redeploy.
 Without it, reset links go to the user's own Telegram (if set), and you (the admin) can create a link under **Admin** and send it to them.
 
+## 2d. Keep your account across redeploys (no more sign-ups)
+Render's free disk is erased on every redeploy, so an account created in the web page disappears. Two fixes, best used together:
+
+1. **Owner account from settings (instant relief).** In Render -> Environment add:
+   `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ characters). On every start JobPilot creates this admin account if it is missing, so you just sign in. Optional extras, filled in only when missing: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`. A password you later change inside the app is never overwritten.
+2. **Google Drive storage (keeps everything).** Step 4 below. Without it, your resume, job-search settings, tracked jobs and tailored resumes are still erased on each redeploy, and only the account and keys from item 1 come back.
+
+Other users you invite still need Drive storage to survive redeploys.
+
 ## 3. Keep it awake
 Render spins a free service down after 15 minutes without inbound traffic. The app pings itself every 10 minutes while running, but a sleeping app cannot wake itself. Add a free monitor (UptimeRobot or cron-job.org) that requests `https://<your-service>.onrender.com/healthz` every 5 minutes.
 One always-on free service uses about 744 of the 750 free hours per month, so do not run a second free service in the same workspace.

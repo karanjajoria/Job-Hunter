@@ -26,6 +26,7 @@ app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], MAX_CONTENT_LENGTH=5 * 10
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")), PERMANENT_SESSION_LIFETIME=timedelta(days=14))
 store.restore()
+store.seed_from_env()   # owner account + keys from environment variables (survives wiped storage)
 
 # ---------- security & helpers ----------
 @app.after_request
@@ -389,6 +390,15 @@ def backup_drive():
     threading.Thread(target=go, daemon=True).start()
     return done("Backup started. Check the storage status on the Dashboard in a minute.")
 
+@app.route("/settings/list-models", methods=["POST"])
+@login_required
+def list_models():
+    uid = g.user["id"]; p = apply_settings_form(uid)
+    try:
+        ids = llm.list_models(p["llm"], store.get_secret(uid, "llm_key"))
+        return done(f"Found {len(ids)} models for your key. Click the Model box and pick one.", models=ids) if ids else done("The provider returned no models.", "error")
+    except Exception as e: return done(f"Could not list models: {e}", "error")
+
 @app.route("/settings/test-llm", methods=["POST"])
 @login_required
 def test_llm():
@@ -396,8 +406,10 @@ def test_llm():
     try:
         key = store.get_secret(uid, "llm_key")
         if not key and not llm.is_local(p["llm"]): return done("No AI key saved yet. Paste your key above first.", "error")
-        out = llm.complete(p["llm"], key, "Reply with exactly one word.", "Say OK.", max_tokens=300, retries=1)
-        return done(f"AI model works ({p['llm']['provider']} / {p['llm']['model']}). Reply: {out.strip()[:40]}")
+        before = p["llm"]["model"]
+        out = pipeline._complete(uid, p, key, "Reply with exactly one word.", "Say OK.", max_tokens=300, retries=1)
+        note = f" (Your model {before} was retired, so I switched to {p['llm']['model']} and saved it.)" if p["llm"]["model"] != before else ""
+        return done(f"AI model works ({p['llm']['provider']} / {p['llm']['model']}).{note} Reply: {out.strip()[:30]}")
     except Exception as e: return done(f"AI test failed: {e}", "error")
 
 @app.route("/settings/test-notify", methods=["POST"])

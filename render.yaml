@@ -17,6 +17,20 @@ services:
         generateValue: true
       - key: STORAGE
         value: local            # change to gdrive to survive Render restarts (see INSTALL.md)
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

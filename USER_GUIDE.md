@@ -78,6 +78,10 @@ You almost never need to redo the Google Cloud setup. Work through this list:
 5. After fixing, press **Back up everything to Drive now** to upload what is currently on the server (only possible if the server has not restarted since).
 6. Not sure? Press **Download CSV** on the Jobs page now and then as your own backup.
 
+## Redeploying without signing up again
+
+Render's free disk is erased on every redeploy. In Render -> Environment set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters); JobPilot recreates that admin account on every start, and also refills your AI key and Telegram details if you add `LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Your resume, job-search settings and jobs are only kept if **Google Drive storage** is working (next section).
+
 ## Set up permanent storage (Google Drive)
 
 Render's free disk is erased on every restart. If the Dashboard shows a red "data will be erased" banner, follow INSTALL.md step 4 (Google Cloud OAuth, then set `STORAGE=gdrive`). Until then, your settings, API keys and Telegram details can disappear, which is the most common reason notifications or the AI "suddenly stop working".
@@ -102,7 +106,7 @@ If you meant **Grok from xAI**: it has **no permanent free tier**. New console a
 If you want free, use Groq (a different company; similar-sounding name).
 
 ### Other free options
-- **Google Gemini:** key at aistudio.google.com/apikey. Some models allow only a few requests per day.
+- **Google Gemini:** key at aistudio.google.com/apikey. Free-tier limits are small, and **model names change often** (old ones are retired). Use `gemini-3.5-flash-lite` (the default). For more precision try `gemini-3.6-flash` if your key allows it. If Google reports a model as retired, JobPilot switches to the replacement Google names and saves it. Press **Show available models** in Settings to see exactly what your key can use.
 - **OpenRouter:** key at openrouter.ai/keys; pick a free model; low daily cap.
 - **Ollama:** free and private, but only works if JobPilot itself runs on your own computer.
 
@@ -113,7 +117,7 @@ Open **Jobs**; the **Notes** column says why each job wasn't tailored. Fix it, t
 |---|---|
 | No AI key saved | Paste the key in Settings and save |
 | HTTP 401 / key rejected | Key is wrong or expired; create a new one; no spaces |
-| HTTP 404 / model not found | Model name is retired or misspelled; copy a current one from the provider |
+| HTTP 404 / model not found / "no longer available" | The model was retired. JobPilot usually switches by itself; otherwise press **Show available models**, pick one, and save |
 | HTTP 429 / limit reached | Free limit hit; wait a few minutes or lower "Max new jobs"; JobPilot retries on its own |
 | Could not read any text from your resume | Your PDF is a scan/image. Upload a DOCX or a PDF exported from Word/Google Docs |
 | Empty reply | Pick a non-"thinking" model such as the Groq default |

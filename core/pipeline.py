@@ -34,12 +34,21 @@ def keep(job, prefs):
     if m and prefs["min_salary_lpa"] and float(m.group(1)) < prefs["min_salary_lpa"]: return False
     return True
 
+def _complete(uid, prefs, key, system, prompt, **kw):
+    """llm.complete, but if the provider reports the model as retired, switch to its suggested replacement and save that."""
+    try: return llm.complete(prefs["llm"], key, system, prompt, **kw)
+    except llm.ModelRetired as e:
+        old = prefs["llm"]["model"]; prefs["llm"]["model"] = e.suggestion
+        out = llm.complete(prefs["llm"], key, system, prompt, **kw)
+        fresh = store.load_prefs(uid); fresh["llm"]["model"] = e.suggestion; store.save_prefs(uid, fresh)
+        log.info("AI model %s was retired; switched to %s", old, e.suggestion); return out
+
 def tailor(uid, job, base_text, prefs):
     if not base_text.strip():
         raise RuntimeError("Could not read any text from your resume (scanned/image PDF?). Upload a DOCX or a text-based PDF in Resume & Profile.")
     key = store.get_secret(uid, "llm_key")
     if not key and not llm.is_local(prefs["llm"]): raise RuntimeError("No AI key saved. Add one in Settings -> AI model.")
-    out = llm.complete(prefs["llm"], key, SYSTEM,
+    out = _complete(uid, prefs, key, SYSTEM,
                        f"JOB: {job['title']} at {job['company']}\n{job.get('description', '')[:4000]}\n\nRESUME:\n{base_text[:8000]}")
     body, _, cover = out.partition("---COVER---")
     if len(body.strip()) < 200: raise RuntimeError("The AI returned an unusably short resume. Try a different model.")
@@ -61,13 +70,13 @@ def tailor_latex(uid, job, tpl, facts, prefs):
     if not facts.strip(): raise RuntimeError("No resume content found. Upload your resume or a LaTeX resume with real content.")
     key = _key(uid, prefs); preamble = tpl[: tpl.index("\\begin{document}")]
     prompt = f"JOB: {job['title']} at {job['company']}\n{job.get('description', '')[:4000]}\n\nTEMPLATE (.tex):\n{tpl}\n\nCANDIDATE FACTS:\n{facts[:8000]}"
-    out = llm.complete(prefs["llm"], key, latex.SYSTEM_TEX, prompt, max_tokens=6000)
+    out = _complete(uid, prefs, key, latex.SYSTEM_TEX, prompt, max_tokens=6000)
     body, cover = latex.split_body(out)
     for attempt in (0, 1):
         tex = latex.normalize(preamble + body); latex.check_safe(tex)
         ok, pdf, msg = latex.compile_pdf(tex, remote=prefs.get("latex_online", False))
         if ok or msg == "no-compiler" or attempt == 1: break
-        out = llm.complete(prefs["llm"], key, latex.SYSTEM_TEX, prompt + f"\n\nYOUR PREVIOUS BODY FAILED TO COMPILE:\n{body}\n\nERRORS:\n{msg}\n\nFix the errors. Output the corrected body only, then ---COVER--- as before.", max_tokens=6000)
+        out = _complete(uid, prefs, key, latex.SYSTEM_TEX, prompt + f"\n\nYOUR PREVIOUS BODY FAILED TO COMPILE:\n{body}\n\nERRORS:\n{msg}\n\nFix the errors. Output the corrected body only, then ---COVER--- as before.", max_tokens=6000)
         body, cover2 = latex.split_body(out); cover = cover2 or cover
     return tex, (pdf if ok else None), cover, ("" if ok else msg)
 

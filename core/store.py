@@ -216,10 +216,13 @@ def udir(uid):
     d = DATA / "user_data" / uid; (d / "resumes").mkdir(parents=True, exist_ok=True)
     return d
 
+RETIRED_MODELS = {"gemini-2.5-flash-lite": "gemini-3.5-flash-lite"}   # known renames; others are handled when the provider reports them
+
 def load_prefs(uid):
     p = udir(uid) / "prefs.json"
     saved = json.loads(p.read_text()) if p.exists() else {}
     out = json.loads(json.dumps(DEFAULT_PREFS))
+    if saved.get("llm", {}).get("model") in RETIRED_MODELS: saved["llm"]["model"] = RETIRED_MODELS[saved["llm"]["model"]]
     for k, v in saved.items():
         if isinstance(out.get(k), dict) and isinstance(v, dict):
             out[k].update(v)
@@ -314,3 +317,21 @@ def save_template(uid, text):
 
 def delete_template(uid):
     (udir(uid) / "template.tex").unlink(missing_ok=True); (udir(uid) / "template_preview.pdf").unlink(missing_ok=True)
+
+
+def seed_from_env():
+    """Create the owner account (and fill missing keys) from environment variables, so a wiped server needs no manual sign-up.
+    ADMIN_EMAIL + ADMIN_PASSWORD (10+ chars). Optional: LLM_PROVIDER, LLM_MODEL, LLM_BASE_URL, LLM_API_KEY, TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHAT_ID, ADZUNA_APP_ID, ADZUNA_APP_KEY. Existing values are never overwritten."""
+    email, pw = os.getenv("ADMIN_EMAIL", "").strip().lower(), os.getenv("ADMIN_PASSWORD", "")
+    if not email or len(pw) < 10: return None
+    u = user_by(email=email) or add_user(email, pw, "admin"); uid = u["id"]
+    for env, key in (("LLM_API_KEY", "llm_key"), ("TELEGRAM_BOT_TOKEN", "telegram_token"), ("ADZUNA_APP_ID", "adzuna_id"), ("ADZUNA_APP_KEY", "adzuna_key")):
+        if os.getenv(env) and not get_secret(uid, key): set_secret(uid, key, "".join(os.environ[env].split()))
+    if not (udir(uid) / "prefs.json").exists():   # fresh/wiped account only: don't undo choices made in the app
+        p = load_prefs(uid)
+        for env, k in (("LLM_PROVIDER", "provider"), ("LLM_MODEL", "model"), ("LLM_BASE_URL", "base_url")):
+            if os.getenv(env): p["llm"][k] = os.environ[env].strip()
+        if os.getenv("TELEGRAM_CHAT_ID"): p["notify"]["telegram_chat"] = os.environ["TELEGRAM_CHAT_ID"].strip()
+        save_prefs(uid, p)
+    return uid
